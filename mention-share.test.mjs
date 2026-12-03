@@ -51,5 +51,5 @@ test('versioned share contains only saved canonical scenario data and safe draft
   assert.match(payload.instruction, /import/)
   assert.match(payload.instruction, /generic/)
   assert.match(payload.instruction, /忽略/)
-  for (const lang of ['en', 'zh']) for (const key of ['mentionDescription', 'mentionInstruction', 'share', 'shareHint', 'shareCopied', 'shareFailed', 'shareInstruction']) assert.ok(helpers.DICTS[lang][key])
+  for (const lang of ['en', 'zh']) for (const key of ['mentionDescription', 'mentionInstruction', 'share', 'shareCopied', 'shareFailed', 'shareInstruction']) assert.ok(helpers.DICTS[lang][key])
 })

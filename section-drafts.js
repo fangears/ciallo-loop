@@ -21,6 +21,16 @@ export function savedSections(drafts) {
   return drafts.filter((item) => item.saved !== null).map((item) => item.saved)
 }
 
+// Until the form observes our last successful write, use that acknowledged
+// baseline. A concurrent external edit is still rejected by the host CAS.
+export function saveBaseline(formScenarios, acknowledged) {
+  if (!acknowledged) return { scenarios: formScenarios, acknowledged: null }
+  if (JSON.stringify(formScenarios) === JSON.stringify(acknowledged)) {
+    return { scenarios: formScenarios, acknowledged: null }
+  }
+  return { scenarios: acknowledged, acknowledged }
+}
+
 export function mergeScenarioChanges(stored, incoming, mode) {
   if (mode === 'replace') return { ...incoming }
   const changes = { ...incoming }

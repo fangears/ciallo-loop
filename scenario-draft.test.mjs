@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { apply, Config } from './index.js'
+import { saveBaseline } from './section-drafts.js'
+import { fixedScenarioIdentity } from './scenario-defaults.js'
 
 const generic = { id: 'generic', label: '旧通用', match: '旧范围', criteria: '原标准', format: '原格式', disclosure: '原披露' }
 const custom = { id: 'work', label: '工作', match: '工作', sections: [{ title: '规则', content: '原内容', enabled: false }] }
@@ -50,6 +52,24 @@ test('old tools are blocked and user save detects stale baseline', async () => {
   const now = Config({ scenarios: f.state.scenarios }).scenarios.get()
   assert.equal((await f.command({ action: 'save', scenarios: now, baseScenarios: now })).ok, true)
   assert.equal(f.commands.get('ciallo-scenarios').recordInput, false)
+})
+
+test('consecutive toggles use acknowledged baseline until form catches up and retain conflict protection', async () => {
+  const f = fixture()
+  const form = Config({ scenarios: f.state.scenarios }).scenarios.get()
+  const first = structuredClone(form)
+  first[1].sections[0].enabled = true
+  const saved = await f.command({ action: 'save', scenarios: first, baseScenarios: form })
+  assert.equal(saved.ok, true)
+  const baseline = saveBaseline(form, first.map(fixedScenarioIdentity))
+  const second = structuredClone(baseline.scenarios)
+  second[1].sections[0].enabled = false
+  assert.equal((await f.command({ action: 'save', scenarios: second, baseScenarios: baseline.scenarios })).ok, true)
+  assert.equal(f.state.scenarios[1].sections[0].enabled, false)
+  assert.equal(saveBaseline(second, second).acknowledged, null)
+  f.mutate(s => { s.scenarios[1].label = '外部修改'; return s })
+  assert.equal((await f.command({ action: 'save', scenarios: first, baseScenarios: second })).ok, false)
+  assert.equal(f.state.scenarios[1].label, '外部修改')
 })
 
 test('imports assign fresh IDs for generic and collisions, normalize legacy', async () => {

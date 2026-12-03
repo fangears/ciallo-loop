@@ -5,7 +5,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readFile, writeFile } from 'node:fs/promises'
 import { GENERIC_IDENTITY, GENERIC_SECTIONS } from './scenario-defaults.js'
-import { createSectionDrafts, commitSectionDraft, toggleSectionDraft, savedSections, mergeScenarioChanges } from './section-drafts.js'
+import { createSectionDrafts, commitSectionDraft, toggleSectionDraft, savedSections, saveBaseline, mergeScenarioChanges } from './section-drafts.js'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const buildRoot = process.env.CIALLO_UI_BUILD_ROOT || join(homedir(), 'Library/Application Support/deepseek-harness/plugins-data/ciallo-loop/ui-build')
@@ -27,7 +27,7 @@ if (source.split(sectionsMarker).length !== 2) throw new Error('Expected exactly
 const draftsMarker = '/* CIALLO_SECTION_DRAFTS */'
 const editorMarker = '/* CIALLO_RICH_EDITOR */'
 if (source.split(draftsMarker).length !== 2 || source.split(editorMarker).length !== 2) throw new Error('Expected exactly one editor and drafts marker')
-const drafts = [createSectionDrafts, commitSectionDraft, toggleSectionDraft, savedSections, mergeScenarioChanges].map((fn) => fn.toString()).join('\n')
+const drafts = [createSectionDrafts, commitSectionDraft, toggleSectionDraft, savedSections, saveBaseline, mergeScenarioChanges].map((fn) => fn.toString()).join('\n')
 const editor = await readFile(join(root, 'rich-editor.source.js'), 'utf8')
 await writeFile(join(root, 'client.js'), source.replace(marker, library).replace(identityMarker, JSON.stringify(GENERIC_IDENTITY)).replace(sectionsMarker, JSON.stringify(GENERIC_SECTIONS)).replace(draftsMarker, () => drafts).replace(editorMarker, () => editor))
 console.log('Built client.js with Radix UI switch')
