@@ -1,0 +1,761 @@
+// Plain-speak output loop — client half.
+//
+// Left-rail entry (slot `sidebar.panellist`, the icon rail above the workspace
+// section) plus a standalone management page (slot `main`, key == panel id).
+// One tab per scenario (the built-in generic scenario is pinned first and
+// cannot be deleted); each tab is a field-based editor — name, applicability,
+// criteria, format, progressive-disclosure, and an enable switch. Saving
+// writes the whole `scenarios` volatile config field through `ctx.configForms`
+// (the settings channel, persisted with the profile). The optimization loop
+// uses exactly one scenario per turn, chosen by the classifier from the
+// enabled ones; with none enabled it skips optimization. No harness client
+// package is imported; the only require is `react` from the browser module
+// table.
+
+window.__ModuleLoader__.load({
+  id: '@local/ciallo-loop',
+  factory(require) {
+    const React = require('react')
+    // The build inserts the Radix UI bundle here; it reuses the host's React.
+    let UI = null
+    try {
+      const module = { exports: {} }
+      ;(function(require, module, exports) {
+var $e=Object.create;var N=Object.defineProperty;var Ne=Object.getOwnPropertyDescriptor;var ze=Object.getOwnPropertyNames;var Fe=Object.getPrototypeOf,Be=Object.prototype.hasOwnProperty;var Ue=(e,t)=>{for(var o in t)N(e,o,{get:t[o],enumerable:!0})},ce=(e,t,o,n)=>{if(t&&typeof t=="object"||typeof t=="function")for(let r of ze(t))!Be.call(e,r)&&r!==o&&N(e,r,{get:()=>t[r],enumerable:!(n=Ne(t,r))||n.enumerable});return e};var x=(e,t,o)=>(o=e!=null?$e(Fe(e)):{},ce(t||!e||!e.__esModule?N(o,"default",{value:e,enumerable:!0}):o,e)),He=e=>ce(N({},"__esModule",{value:!0}),e);var wt={};Ue(wt,{SwitchRoot:()=>Ie,SwitchThumb:()=>Te});module.exports=He(wt);var h=x(require("react"),1);var Ve=Object.defineProperty,A=(e,t)=>Ve(e,"name",{value:t,configurable:!0}),ie=!!(typeof window<"u"&&window.document&&window.document.createElement);function z(e,t,{checkForDefaultPrevented:o=!0}={}){return A(function(r){if(e?.(r),o===!1||!r||!r.defaultPrevented)return t?.(r)},"handleEvent")}A(z,"composeEventHandlers");function We(e){if(!ie)throw new Error("Cannot access window outside of the DOM");return e?.ownerDocument?.defaultView??window}A(We,"getOwnerWindow");function W(e){if(!ie)throw new Error("Cannot access document outside of the DOM");return e?.ownerDocument??document}A(W,"getOwnerDocument");function se(e,t=!1){let{activeElement:o}=W(e);if(!o?.nodeName)return null;if(ae(o)&&o.contentDocument)return se(o.contentDocument.body,t);if(t){let n=o.getAttribute("aria-activedescendant");if(n){let r=W(o).getElementById(n);if(r)return r}}return o}A(se,"getActiveElement");function ae(e){return e.tagName==="IFRAME"}A(ae,"isFrame");var ue=x(require("react"),1),qe=Object.defineProperty,Y=(e,t)=>qe(e,"name",{value:t,configurable:!0});function q(e,t){if(typeof e=="function")return e(t);e!=null&&(e.current=t)}Y(q,"setRef");function le(...e){return t=>{let o=!1,n=e.map(r=>{let i=q(r,t);return!o&&typeof i=="function"&&(o=!0),i});if(o)return()=>{for(let r=0;r<n.length;r++){let i=n[r];typeof i=="function"?i():q(e[r],null)}}}}Y(le,"composeRefs");function j(...e){return ue.useCallback(le(...e),e)}Y(j,"useComposedRefs");var C=x(require("react"),1),G=require("react/jsx-runtime"),Ye=Object.defineProperty,E=(e,t)=>Ye(e,"name",{value:t,configurable:!0});function Ge(e,t){let o=C.createContext(t);o.displayName=e+"Context";let n=E(i=>{let{children:c,...s}=i,a=C.useMemo(()=>s,Object.values(s));return(0,G.jsx)(o.Provider,{value:a,children:c})},"Provider");n.displayName=e+"Provider";function r(i,c={}){let{optional:s=!1}=c,a=C.useContext(o);if(a)return a;if(t!==void 0)return t;if(!s)throw new Error(`\`${i}\` must be used within \`${e}\``)}return E(r,"useContext"),[n,r]}E(Ge,"createContext");function X(e,t=[]){let o=[];function n(i,c){let s=C.createContext(c);s.displayName=i+"Context";let a=o.length;o=[...o,c];let l=E(u=>{let{scope:m,children:d,...p}=u,y=m?.[e]?.[a]||s,b=C.useMemo(()=>p,Object.values(p));return(0,G.jsx)(y.Provider,{value:b,children:d})},"Provider");l.displayName=i+"Provider";function f(u,m,d={}){let{optional:p=!1}=d,y=m?.[e]?.[a]||s,b=C.useContext(y);if(b)return b;if(c!==void 0)return c;if(!p)throw new Error(`\`${u}\` must be used within \`${i}\``)}return E(f,"useContext"),[l,f]}E(n,"createContext");let r=E(()=>{let i=o.map(c=>C.createContext(c));return E(function(s){let a=s?.[e]||i;return C.useMemo(()=>({[`__scope${e}`]:{...s,[e]:a}}),[s,a])},"useScope")},"createScope");return r.scopeName=e,[n,fe(r,...t)]}E(X,"createContextScope");function fe(...e){let t=e[0];if(e.length===1)return t;let o=E(()=>{let n=e.map(r=>({useScope:r(),scopeName:r.scopeName}));return E(function(i){let c=n.reduce((s,{useScope:a,scopeName:l})=>{let u=a(i)[`__scope${l}`];return{...s,...u}},{});return C.useMemo(()=>({[`__scope${t.scopeName}`]:c}),[c])},"useComposedScopes")},"createScope");return o.scopeName=t.scopeName,o}E(fe,"composeContextScopes");var g=x(require("react"),1);var F=!1;var de=x(require("react"),1),L=globalThis?.document?de.useLayoutEffect:()=>{};var k=x(require("react"),1);var M=x(require("react"),1),Xe=Object.defineProperty,Ze=(e,t)=>Xe(e,"name",{value:t,configurable:!0}),pe=M[" useEffectEvent ".trim().toString()],me=M[" useInsertionEffect ".trim().toString()];function Z(e){if(typeof pe=="function")return pe(e);let t=M.useRef(()=>{throw new Error("Cannot call an event handler while rendering.")});return typeof me=="function"?me(()=>{t.current=e}):L(()=>{t.current=e}),M.useMemo(()=>((...o)=>t.current?.(...o)),[])}Ze(Z,"useEffectEvent");var Je=Object.defineProperty,$=(e,t)=>Je(e,"name",{value:t,configurable:!0}),Ke=g[" useInsertionEffect ".trim().toString()]||L;function J({prop:e,defaultProp:t,onChange:o=$(()=>{},"onChange"),caller:n}){let[r,i,c]=be({defaultProp:t,onChange:o}),s=e!==void 0,a=s?e:r;if(F){let f=g.useRef(e!==void 0);g.useEffect(()=>{let u=f.current;u!==s&&console.warn(`${n} is changing from ${u?"controlled":"uncontrolled"} to ${s?"controlled":"uncontrolled"}. Components should not switch from controlled to uncontrolled (or vice versa). Decide between using a controlled or uncontrolled value for the lifetime of the component.`),f.current=s},[s,n])}let l=g.useCallback(f=>{if(s){let u=Re(f)?f(e):f;u!==e&&c.current?.(u)}else i(f)},[s,e,i,c]);return[a,l]}$(J,"useControllableState");function be({defaultProp:e,onChange:t}){let[o,n]=g.useState(e),r=g.useRef(o),i=g.useRef(t);return Ke(()=>{i.current=t},[t]),g.useEffect(()=>{r.current!==o&&(i.current?.(o),r.current=o)},[o,r]),[o,n,i]}$(be,"useUncontrolledState");function Re(e){return typeof e=="function"}$(Re,"isFunction");var he=Symbol("RADIX:SYNC_STATE");function Qe(e,t,o,n){let{prop:r,defaultProp:i,onChange:c,caller:s}=t,a=r!==void 0,l=Z(c);if(F){let b=k.useRef(r!==void 0);k.useEffect(()=>{let w=b.current;w!==a&&console.warn(`${s} is changing from ${w?"controlled":"uncontrolled"} to ${a?"controlled":"uncontrolled"}. Components should not switch from controlled to uncontrolled (or vice versa). Decide between using a controlled or uncontrolled value for the lifetime of the component.`),b.current=a},[a,s])}let f=[{...o,state:i}];n&&f.push(n);let[u,m]=k.useReducer((b,w)=>{if(w.type===he)return{...b,state:w.state};let R=e(b,w);return a&&!Object.is(R.state,b.state)&&l(R.state),R},...f),d=u.state,p=k.useRef(d);k.useEffect(()=>{p.current!==d&&(p.current=d,a||l(d))},[d,p,a]);let y=k.useMemo(()=>r!==void 0?{...u,state:r}:u,[u,r]);return k.useEffect(()=>{a&&!Object.is(r,u.state)&&m({type:he,state:r})},[r,u.state,a]),[y,m]}$(Qe,"useControllableStateReducer");var ve=x(require("react"),1);var et=Object.defineProperty,tt=(e,t)=>et(e,"name",{value:t,configurable:!0});function K(e){let[t,o]=ve.useState(void 0);return L(()=>{if(e){o({width:e.offsetWidth,height:e.offsetHeight});let n=0,r=new ResizeObserver(i=>{if(!Array.isArray(i)||!i.length)return;let c=i[0];window.cancelAnimationFrame(n),n=window.requestAnimationFrame(()=>{let s,a;if("borderBoxSize"in c){let l=c.borderBoxSize,f=Array.isArray(l)?l[0]:l;s=f.inlineSize,a=f.blockSize}else s=e.offsetWidth,a=e.offsetHeight;o({width:s,height:a})})});return r.observe(e,{box:"border-box"}),()=>{window.cancelAnimationFrame(n),r.unobserve(e)}}else o(void 0)},[e]),t}tt(K,"useSize");var Pe=x(require("react"),1),xe=x(require("react-dom"),1);var v=x(require("react"),1);var ot=Object.defineProperty,S=(e,t)=>ot(e,"name",{value:t,configurable:!0});function Q(e){let t=v.forwardRef((o,n)=>{let{children:r,...i}=o,c=null,s=!1,a=[];r=_e(r),v.Children.forEach(r,m=>{if(Ce(m)){s=!0;let d=m,p="child"in d.props?d.props.child:d.props.children;for(;ee(p)&&typeof B=="function";)p=B(p._payload);c=nt(d,p),a.push(c?.props?.children)}else a.push(m)}),c?c=v.cloneElement(c,void 0,a):!s&&v.Children.count(r)===1&&v.isValidElement(r)&&(c=r);let l=c?Ee(c):void 0,f=j(n,l);if(!c){if(r||r===0)throw new Error(s?st(e):it(e));return r}let u=we(i,c.props??{});return c.type!==v.Fragment&&(u.ref=n?f:l),v.cloneElement(c,u)});return t.displayName=`${e}.Slot`,t}S(Q,"createSlot");var Se=Symbol.for("radix.slottable");function rt(e){let t=S(o=>"child"in o?o.children(o.child):o.children,"Slottable");return t.displayName=`${e}.Slottable`,t.__radixId=Se,t}S(rt,"createSlottable");var nt=S((e,t)=>"child"in e.props?v.isValidElement(t)?v.cloneElement(t,void 0,e.props.children(t.props.children)):null:v.isValidElement(t)?t:null,"getSlottableElementFromSlottable");function we(e,t){let o={...t};for(let n in t){let r=e[n],i=t[n];/^on[A-Z]/.test(n)?r&&i?o[n]=(...s)=>{let a=i(...s);return r(...s),a}:r&&(o[n]=r):n==="style"?o[n]={...r,...i}:n==="className"?o[n]=[r,i].filter(Boolean).join(" "):n==="aria-describedby"&&(o[n]=ye(i,r))}return{...e,...o}}S(we,"mergeProps");function Ee(e){let t=Object.getOwnPropertyDescriptor(e.props,"ref")?.get,o=t&&"isReactWarning"in t&&t.isReactWarning;return o?e.ref:(t=Object.getOwnPropertyDescriptor(e,"ref")?.get,o=t&&"isReactWarning"in t&&t.isReactWarning,o?e.props.ref:e.props.ref||e.ref)}S(Ee,"getElementRef");function Ce(e){return v.isValidElement(e)&&typeof e.type=="function"&&"__radixId"in e.type&&e.type.__radixId===Se}S(Ce,"isSlottable");var ct=Symbol.for("react.lazy");function ee(e){return e!=null&&typeof e=="object"&&"$typeof"in e&&e.$typeof===ct&&"_payload"in e&&ge(e._payload)}S(ee,"isLazyComponent");function ge(e){return typeof e=="object"&&e!==null&&"then"in e}S(ge,"isPromiseLike");function _e(e){let t=e;for(;ee(t)&&typeof B=="function";)t=B(t._payload);return t}S(_e,"useUnwrappedLazy");function ye(...e){let t=new Set;for(let o of e)if(typeof o=="string")for(let n of String(o).trim().split(/\s+/))n&&t.add(n);return t.size>0?Array.from(t).join(" "):void 0}S(ye,"concatAriaDescribedby");var it=S(e=>`${e} failed to slot onto its children. Expected a single React element child or \`Slottable\`.`,"createSlotError"),st=S(e=>`${e} failed to slot onto its \`Slottable\`. Expected \`Slottable\` to receive a single React element child.`,"createSlottableError"),B=v[" use ".trim().toString()];var ke=require("react/jsx-runtime"),at=Object.defineProperty,ut=(e,t)=>at(e,"name",{value:t,configurable:!0}),lt=["a","button","div","form","h2","h3","img","input","label","li","nav","ol","p","select","span","svg","ul"],U=lt.reduce((e,t)=>{let o=Q(`Primitive.${t}`),n=Pe.forwardRef((r,i)=>{let{asChild:c,...s}=r,a=c?o:t;return typeof window<"u"&&(window[Symbol.for("radix-ui")]=!0),(0,ke.jsx)(a,{...s,ref:i})});return n.displayName=`Primitive.${t}`,{...e,[t]:n}},{});function ft(e,t){e&&xe.flushSync(()=>e.dispatchEvent(t))}ut(ft,"dispatchDiscreteCustomEvent");var _=require("react/jsx-runtime"),dt=Object.defineProperty,O=(e,t)=>dt(e,"name",{value:t,configurable:!0}),te="Switch",[pt,Yt]=X(te),[mt,oe]=pt(te);function Oe(e){let{__scopeSwitch:t,checked:o,children:n,defaultChecked:r,disabled:i,form:c,name:s,onCheckedChange:a,required:l,value:f="on",internal_do_not_use_render:u}=e,[m,d]=J({prop:o,defaultProp:r??!1,onChange:a,caller:te}),[p,y]=h.useState(null),[b,w]=h.useState(null),[R,P]=h.useState(null),T=p?!!c||!!p.closest("form"):!0,D={checked:m,setChecked:d,disabled:i,control:p,setControl:y,name:s,form:c,value:f,userClick:R,onUserClick:P,required:l,defaultChecked:r,isFormControl:T,bubbleInput:b,setBubbleInput:w};return(0,_.jsx)(mt,{scope:t,...D,children:De(u)?u(D):n})}O(Oe,"SwitchProvider");var ht="SwitchTrigger",bt=h.forwardRef(O(function({__scopeSwitch:t,onClick:o,...n},r){let{control:i,form:c,value:s,disabled:a,checked:l,required:f,setControl:u,setChecked:m,onUserClick:d,isFormControl:p,bubbleInput:y}=oe(ht,t),b=j(r,u),w=h.useRef(l);return h.useEffect(()=>{let R=c?i?.ownerDocument.getElementById(c):i?.form;if(R instanceof HTMLFormElement){let P=O(()=>m(w.current),"reset");return R.addEventListener("reset",P),()=>R.removeEventListener("reset",P)}},[i,c,m]),(0,_.jsx)(U.button,{type:"button",role:"switch","aria-checked":l,"aria-required":f,"data-state":re(l),"data-disabled":a?"":void 0,disabled:a,value:s,...n,ref:b,onClick:z(o,R=>{let P=R.isPropagationStopped();d({requestedChecked:!l,hasConsumerStoppedPropagation:P}),m(T=>!T),y&&p&&(P||R.stopPropagation())})})},"SwitchTrigger")),Ie=h.forwardRef(O(function(t,o){let{__scopeSwitch:n,name:r,checked:i,defaultChecked:c,required:s,disabled:a,value:l,onCheckedChange:f,form:u,...m}=t;return(0,_.jsx)(Oe,{__scopeSwitch:n,checked:i,defaultChecked:c,disabled:a,required:s,onCheckedChange:f,name:r,form:u,value:l,internal_do_not_use_render:({isFormControl:d})=>(0,_.jsxs)(_.Fragment,{children:[(0,_.jsx)(bt,{...m,ref:o,__scopeSwitch:n}),d&&(0,_.jsx)(St,{__scopeSwitch:n})]})})},"Switch")),Rt="SwitchThumb",Te=h.forwardRef(O(function(t,o){let{__scopeSwitch:n,...r}=t,i=oe(Rt,n);return(0,_.jsx)(U.span,{"data-state":re(i.checked),"data-disabled":i.disabled?"":void 0,...r,ref:o})},"SwitchThumb")),vt="SwitchBubbleInput",St=h.forwardRef(O(function({__scopeSwitch:t,onClick:o,...n},r){let{control:i,userClick:c,checked:s,defaultChecked:a,required:l,disabled:f,name:u,value:m,form:d,bubbleInput:p,setBubbleInput:y}=oe(vt,t),b=j(r,y),w=K(i),R=h.useRef(!1),P=h.useRef(s),T=h.useRef(c),D=h.useRef(null);h.useEffect(()=>{let I=p;if(!I)return;let je=window.HTMLInputElement.prototype,H=Object.getOwnPropertyDescriptor(je,"checked").set;if(!H)return;let V=P.current!==s;P.current=s;let Le=c!==null&&c!==T.current;if(T.current=c,Le)D.current=V?null:c,V&&H.call(I,s),I.dispatchEvent(new Event("click",{bubbles:!c.hasConsumerStoppedPropagation}));else if(V){let ne=D.current;D.current=null;let Me=ne?.requestedChecked===s;R.current=!0,H.call(I,s),I.dispatchEvent(new Event("click",{bubbles:!(Me&&ne.hasConsumerStoppedPropagation)})),R.current=!1}},[p,s,c]);let Ae=h.useRef(s);return(0,_.jsx)(U.input,{type:"checkbox","aria-hidden":!0,defaultChecked:a??Ae.current,required:l,disabled:f,name:u,value:m,form:d,...n,tabIndex:-1,ref:b,onClick:z(o,I=>{R.current&&I.stopPropagation()}),style:{...n.style,...w,position:"absolute",pointerEvents:"none",opacity:0,margin:0,transform:"translateX(-100%)"}})},"SwitchBubbleInput"));function De(e){return typeof e=="function"}O(De,"isFunction");function re(e){return e?"checked":"unchecked"}O(re,"getState");
+
+      })(require, module, module.exports)
+      UI = module.exports
+    } catch (error) {
+      console.warn('Plain-speak: Radix UI unavailable; using native switch', error)
+    }
+    const { useState, useEffect, useRef } = React
+    const h = React.createElement
+
+    const NS = 'plainSpeakLoop'
+    const PANEL_ID = 'plain-speak'
+    const NAMESPACE = 'ciallo-output-loop'
+
+    const DICTS = {
+      zh: {
+        panel: '说人话',
+        title: '说人话',
+        subtitle: 'AI 会根据当前任务匹配唯一场景，每次优化只使用一个场景。\n按场景优化每轮最终输出：AI 根据名称与适用场景选择唯一场景 → 按标准评审 → 需要时改写。',
+        newTab: '+',
+        newLabel: '新场景',
+        saving: '正在自动保存…',
+        incomplete: '请填写场景名称后自动保存；离开页面前未保存的内容会丢失',
+        retry: '重试保存',
+        delete: '删除场景',
+        saved: '已保存并生效',
+        savedIncomplete: '已保存；未填完整的条目暂不参与优化',
+        saveFailed: '保存被拒绝。请先保留未保存内容，重启 DeepSeek Harness 后再试。',
+        saveTransportFailed: '保存连接出错',
+        loading: '正在加载场景…',
+        unavailable: '场景数据暂不可用（插件可能未激活）',
+        readOnly: '当前配置为只读，无法保存修改',
+        fixedHint: '通用场景的名称和适用场景不可编辑',
+        unsavedTabs: '有场景尚未保存，请查看带 * 的标签',
+        emptyHint: '暂无启用的场景，优化将跳过。点「+」新建，或开启已有场景。',
+        confirmDelete: '确认删除该场景？再点一次执行。',
+        fieldName: '名称',
+        fieldMatch: '适用场景',
+        fieldMatchHint: '交由 AI 判断任务是否命中的描述；未填写时该场景暂不参与匹配。',
+        fieldCriteria: '优化标准',
+        fieldFormat: '格式要求',
+        fieldDisclosure: '渐进式披露',
+        addSection: '新增扩展条目',
+        sectionsHeading: '扩展条目',
+        recommendedSection: '正向参考',
+        sectionTitle: '条目名称',
+        sectionContent: '条目内容',
+        sectionHint: '名称和内容填写完整后，离开条目时自动保存；未保存内容在离开页面或切换场景后丢失。',
+        editorToggle: '切换富文本编辑器',
+        editorToolbar: '格式工具栏',
+        editorHint: '轻量编辑器支持加粗、斜体和项目列表；编辑复杂 Markdown 时可能改变其格式。',
+        sectionIncomplete: '名称和内容均不可为空；此修改尚未保存。',
+        sectionPending: '尚未保存；离开此条目时自动保存。',
+        bold: '加粗',
+        italic: '斜体',
+        list: '列表',
+        deleteSectionPrompt: '确认删除此优化条目？此操作无法撤销。',
+        deleteSection: '删除条目',
+        sectionEnabled: '启用条目',
+        deletePrompt: '确认删除此场景？此操作无法撤销。',
+        fieldEnabled: '启用',
+        enabledHint: '关闭后该场景不参与选择；全部关闭时跳过优化',
+        singleHint: '「通用」为固定兜底，不可删除。',
+      },
+      en: {
+        panel: 'Plain-speak',
+        title: 'Plain-speak',
+        subtitle: 'The AI matches one scenario to the current task; each optimization uses only one scenario.\nFor each final answer, the AI selects a scenario by name and applicability → evaluates it against the criteria → rewrites it when needed.',
+        newTab: '+',
+        newLabel: 'New scenario',
+        saving: 'Saving automatically…',
+        incomplete: 'Enter a scenario name to save automatically; unsaved edits are lost when leaving this page',
+        retry: 'Retry saving',
+        delete: 'Delete scenario',
+        saved: 'Saved and applied',
+        savedIncomplete: 'Saved; incomplete items are not used yet',
+        saveFailed: 'The save was rejected. Preserve unsaved edits and restart DeepSeek Harness before retrying.',
+        saveTransportFailed: 'Connection error while saving',
+        loading: 'Loading scenarios…',
+        unavailable: 'Scenario data unavailable (plugin may be inactive)',
+        readOnly: 'Configuration is read-only; edits cannot be saved',
+        fixedHint: 'The generic scenario’s name and applicability cannot be edited',
+        unsavedTabs: 'Some scenarios are not saved; check tabs marked *',
+        emptyHint: 'No enabled scenario — optimization is skipped. Create one with "+" or enable an existing one.',
+        confirmDelete: 'Delete this scenario? Click again to confirm.',
+        fieldName: 'Name',
+        fieldMatch: 'Applicability',
+        fieldMatchHint: 'Description used to match tasks; this scenario is excluded until a description is provided.',
+        fieldCriteria: 'Criteria',
+        fieldFormat: 'Format',
+        fieldDisclosure: 'Progressive disclosure',
+        addSection: 'Add an extension item',
+        sectionsHeading: 'Extension items',
+        recommendedSection: 'Positive examples',
+        sectionTitle: 'Item name',
+        sectionContent: 'Item content',
+        sectionHint: 'Complete the name and content to save when leaving the item; unsaved edits are lost when leaving the page or switching scenarios.',
+        editorToggle: 'Toggle rich text editor',
+        editorToolbar: 'formatting toolbar',
+        editorHint: 'The lightweight editor supports bold, italic and bullet lists; editing complex Markdown may change its formatting.',
+        sectionIncomplete: 'Both name and content are required; this edit is not saved.',
+        sectionPending: 'Not saved yet; changes save when leaving this item.',
+        bold: 'Bold',
+        italic: 'Italic',
+        list: 'List',
+        deleteSectionPrompt: 'Delete this optimization item? This cannot be undone.',
+        deleteSection: 'Delete item',
+        sectionEnabled: 'Enable item',
+        deletePrompt: 'Delete this scenario? This cannot be undone.',
+        fieldEnabled: 'Enabled',
+        enabledHint: 'Disabled scenarios are never selected; with none enabled, optimization is skipped',
+        singleHint: 'The built-in generic scenario is the fixed fallback and cannot be deleted.',
+      },
+    }
+
+    const GENERIC_IDENTITY = {"label":"通用","match":"当无其他场景可匹配时，默认使用通用场景"}
+    const GENERIC_SECTIONS = [{"title":"优化标准","content":"直接回答问题本身；删除重复与客套；要点可扫读；保持草稿的原有语言与语气"},{"title":"格式要求","content":"先给结论 → 必要细节按短小节展开；每节不超过 14 行"},{"title":"渐进式披露","content":"内容过长时优先摘录与当前问题最相关的部分，其余用一句指引概括"},{"title":"Ciallo","content":"在每个对话结尾的新一行新增一个“Ciallo～(∠・ω< )”"}]
+    const fixedScenarioIdentity = (scenario) => scenario.id === 'generic' ? { ...scenario, ...GENERIC_IDENTITY } : scenario
+
+    const BUILTIN_SCENARIOS = [
+      {
+        id: 'generic',
+        ...GENERIC_IDENTITY,
+        enabled: true,
+        sections: GENERIC_SECTIONS.map((item) => ({ ...item })),
+      },
+    ]
+
+    function sectionsFor(scenario, t) {
+      if (Array.isArray(scenario.sections)) return scenario.sections
+      return [['criteria', 'fieldCriteria'], ['format', 'fieldFormat'], ['disclosure', 'fieldDisclosure']]
+        .filter(([field]) => typeof scenario[field] === 'string')
+        .map(([field, label]) => ({ title: t(label), content: scenario[field] }))
+    }
+
+    function createSectionDrafts(sections) {
+  return sections.map((section, index) => ({ key: index + 1, ...section, saved: { ...section } }))
+}
+function commitSectionDraft(drafts, key) {
+  const draft = drafts.find((item) => item.key === key)
+  if (!draft || !draft.title.trim() || !draft.content.trim()) return null
+  const value = { title: draft.title, content: draft.content, enabled: draft.enabled !== false }
+  if (draft.saved && draft.saved.title === value.title && draft.saved.content === value.content && (draft.saved.enabled !== false) === value.enabled) return null
+  return drafts.map((item) => item.key === key ? { ...item, saved: value } : item)
+}
+function toggleSectionDraft(drafts, key, enabled) {
+  return drafts.map((item) => item.key === key
+    ? { ...item, enabled, saved: item.saved ? { ...item.saved, enabled } : null }
+    : item)
+}
+function savedSections(drafts) {
+  return drafts.filter((item) => item.saved !== null).map((item) => item.saved)
+}
+function mergeScenarioChanges(stored, incoming, mode) {
+  const changes = { ...incoming }
+  if (mode === 'fields') {
+    delete changes.sections
+    delete changes.criteria
+    delete changes.format
+    delete changes.disclosure
+  }
+  const merged = { ...stored, ...changes }
+  if (Array.isArray(changes.sections)) {
+    delete merged.criteria
+    delete merged.format
+    delete merged.disclosure
+  }
+  return merged
+}
+    // Insert in the client factory after React is defined; no imports or HTML parsing.
+// This intentionally supports only bold, italic and unordered lists.
+function RichTextEditor({ value, onChange, disabled, ariaLabel, t }) {
+  const editorRef = React.useRef(null)
+  const lastValue = React.useRef(null)
+  const composing = React.useRef(false)
+  const savedRange = React.useRef(null)
+  const text = typeof value === 'string' ? value : ''
+
+  function fill(root, source) {
+    const doc = root.ownerDocument
+    root.replaceChildren()
+    let list = null
+    function appendInline(parent, str) {
+      const pattern = /\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g
+      let match, offset = 0
+      while ((match = pattern.exec(str))) {
+        parent.appendChild(doc.createTextNode(str.slice(offset, match.index)))
+        const span = doc.createElement(match[1] ? 'strong' : 'em')
+        span.textContent = match[1] || match[2]
+        parent.appendChild(span)
+        offset = pattern.lastIndex
+      }
+      parent.appendChild(doc.createTextNode(str.slice(offset)))
+    }
+    source.split('\n').forEach(line => {
+      const item = /^[-*+] (.*)$/.exec(line)
+      if (item) {
+        if (!list) { list = doc.createElement('ul'); root.appendChild(list) }
+        const li = doc.createElement('li'); appendInline(li, item[1]); list.appendChild(li)
+      } else {
+        list = null
+        const div = doc.createElement('div'); appendInline(div, line)
+        if (!line) div.appendChild(doc.createElement('br'))
+        root.appendChild(div)
+      }
+    })
+  }
+
+  function serialize(root) {
+    function inline(node) {
+      if (node.nodeType === 3) return node.nodeValue || ''
+      if (node.nodeType !== 1) return ''
+      const tag = node.tagName.toLowerCase()
+      if (tag === 'br') return '\n'
+      const content = Array.from(node.childNodes, inline).join('')
+      if (!content) return ''
+      if (tag === 'strong' || tag === 'b') return '**' + content + '**'
+      if (tag === 'em' || tag === 'i') return '*' + content + '*'
+      return content
+    }
+    function lineContent(node) {
+      // Browser uses a sole BR as an empty block placeholder.
+      if (node.childNodes.length === 1 && node.firstChild.nodeName === 'BR') return ''
+      return Array.from(node.childNodes, inline).join('')
+    }
+    const lines = []
+    let loose = ''
+    function flush() { if (loose) { lines.push(loose); loose = '' } }
+    for (const node of Array.from(root.childNodes)) {
+      if (node.nodeType === 1) {
+        const tag = node.tagName.toLowerCase()
+        if (tag === 'ul' || tag === 'ol') {
+          flush()
+          for (const child of Array.from(node.children)) {
+            if (child.tagName.toLowerCase() === 'li') lines.push('- ' + lineContent(child))
+          }
+          continue
+        }
+        if (tag === 'div' || tag === 'p') { flush(); lines.push(lineContent(node)); continue }
+        if (tag === 'br') { lines.push(loose); loose = ''; continue }
+      }
+      loose += inline(node)
+    }
+    flush()
+    return lines.join('\n')
+  }
+
+  React.useEffect(() => {
+    const root = editorRef.current
+    if (!root || composing.current || text === lastValue.current) return
+    fill(root, text)
+    savedRange.current = null
+    lastValue.current = text
+  }, [text])
+
+  function emit() {
+    if (disabled || composing.current || !editorRef.current) return
+    const next = serialize(editorRef.current)
+    if (next === lastValue.current) return
+    lastValue.current = next
+    if (typeof onChange === 'function') onChange(next)
+  }
+  function command(name) {
+    const root = editorRef.current
+    if (disabled || !root) return
+    root.focus()
+    const selection = root.ownerDocument.getSelection()
+    const range = savedRange.current
+    if (selection && range && root.contains(range.commonAncestorContainer)) {
+      selection.removeAllRanges()
+      selection.addRange(range)
+    }
+    savedRange.current = null
+    root.ownerDocument.execCommand(name, false, null)
+    emit()
+  }
+  function paste(event) {
+    event.preventDefault()
+    if (disabled) return
+    const plain = event.clipboardData.getData('text/plain')
+    // insertText never interprets clipboard contents as HTML.
+    event.currentTarget.ownerDocument.execCommand('insertText', false, plain)
+    emit()
+  }
+  const style = { color: 'inherit', background: 'transparent', border: '1px solid currentColor', borderRadius: 4, padding: '3px 8px', font: 'inherit', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 0.8 }
+  const buttons = [
+    ['bold', t('bold'), React.createElement('strong', null, 'B')],
+    ['italic', t('italic'), React.createElement('em', null, 'I')],
+    ['insertUnorderedList', t('list'), '•'], 
+  ].map(([name, label, content]) => React.createElement('button', {
+    key: name, type: 'button', disabled: !!disabled, 'aria-label': label, title: label, style,
+    onMouseDown: e => e.preventDefault(), onClick: () => command(name),
+  }, content))
+  return React.createElement('div', { style: { display: 'grid', gap: 6, minWidth: 0, color: 'inherit' } },
+    React.createElement('div', { role: 'toolbar', 'aria-label': `${ariaLabel || ''} ${t('editorToolbar')}`, style: { display: 'flex', gap: 5, flexWrap: 'wrap' } }, buttons),
+    React.createElement('div', {
+      ref: editorRef, role: 'textbox', 'aria-label': ariaLabel || 'Rich text editor', 'aria-multiline': true,
+      'aria-disabled': !!disabled, contentEditable: !disabled, suppressContentEditableWarning: true,
+      onInput: emit, onPaste: paste,
+      onBlur: event => {
+        const selection = event.currentTarget.ownerDocument.getSelection()
+        if (selection && selection.rangeCount && event.currentTarget.contains(selection.getRangeAt(0).commonAncestorContainer)) {
+          savedRange.current = selection.getRangeAt(0).cloneRange()
+        }
+      },
+      onDrop: e => e.preventDefault(),
+      onCompositionStart: () => { composing.current = true },
+      onCompositionEnd: () => { composing.current = false; emit() },
+      style: { boxSizing: 'border-box', width: '100%', minHeight: 112, color: 'inherit', background: 'transparent', border: '1px solid var(--dsw-alias-border-primary, rgba(127,127,127,.3))', borderRadius: 4, padding: 8, font: 'inherit', lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', overflow: 'auto', opacity: disabled ? 0.6 : 1 },
+    }))
+}
+
+
+    // ---- components ---------------------------------------------------------
+
+    /** Sidebar rail icon: a speech bubble with the cat-face angle motif. */
+    function PlainSpeakIcon(props) {
+      const size = typeof props?.size === 'number' ? props.size : 20
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 64 64',
+        xmlns: 'http://www.w3.org/2000/svg',
+        style: { display: 'block' },
+        'aria-label': 'Plain-speak',
+      },
+        h('rect', { x: 4, y: 8, width: 56, height: 44, rx: 12, fill: 'currentColor', opacity: props?.active ? 0.16 : 0.1 }),
+        h('path', {
+          d: 'M16 22c0-5 4-8 9-8h14c5 0 9 3 9 8v8c0 5-4 8-9 8h-8l-8 7v-7h-2c-3 0-5-2-5-5V22z',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 3.4,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+        h('path', { d: 'M25 25l5 2.5-5 2.5', fill: 'none', stroke: 'currentColor', strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        h('circle', { cx: 39, cy: 26, r: 2.2, fill: 'currentColor' }),
+        h('path', { d: 'M35 31c1.8 1.8 5.2 1.8 7 0', fill: 'none', stroke: 'currentColor', strokeWidth: 2.6, strokeLinecap: 'round' }),
+      )
+    }
+
+    function ActionIcon({ type }) {
+      return h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+        type === 'plus' ? h('path', { d: 'M12 5v14M5 12h14' })
+          : type === 'close' ? h('path', { d: 'M6 6l12 12M18 6L6 18' })
+            : h('path', { d: 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5' }),
+      )
+    }
+
+    function useFormSnapshot(form) {
+      const [snapshot, setSnapshot] = useState(() => form.getSnapshot())
+      useEffect(() => form.subscribe(() => setSnapshot(form.getSnapshot())), [form])
+      return snapshot
+    }
+
+    const styles = {
+      root: { height: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', padding: '22px 28px 12px', maxWidth: 860, margin: '0 auto', width: '100%' },
+      title: { fontSize: 21, fontWeight: 650, letterSpacing: '-0.02em', margin: '0 0 8px' },
+      subtitle: { fontSize: 12.5, lineHeight: 1.65, opacity: 0.65, margin: '0', maxWidth: 680, whiteSpace: 'pre-line' },
+      tabs: { display: 'flex', gap: 4, borderBottom: '1px solid var(--dsw-alias-border-primary, rgba(127,127,127,.25))', margin: '14px 0 0' },
+      tab: (active) => ({
+        border: 'none',
+        background: 'transparent',
+        cursor: 'pointer',
+        fontSize: 13,
+        padding: '7px 14px',
+        marginBottom: -1,
+        fontWeight: active ? 650 : 400,
+        color: 'inherit',
+        opacity: active ? 1 : 0.65,
+      }),
+      addTab: { border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 15, padding: '5px 12px', marginBottom: -1, opacity: 0.6 },
+      scroller: { flex: 1, minHeight: 0, overflowY: 'auto', paddingTop: 12, paddingBottom: 20 },
+      fieldLabel: { fontSize: 12.5, fontWeight: 650, margin: '11px 0 5px' },
+      fieldHint: { fontSize: 11.5, opacity: 0.55, margin: '0 0 4px' },
+      input: {
+        width: '100%',
+        boxSizing: 'border-box',
+        fontSize: 12.5,
+        padding: '7px 10px',
+        borderRadius: 6,
+        border: '1px solid var(--dsw-alias-border-primary, rgba(127,127,127,.3))',
+        background: 'var(--dsw-alias-bg-secondary, rgba(127,127,127,.06))',
+        color: 'inherit',
+      },
+      sectionHeading: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, paddingBottom: 5, borderBottom: '1px solid var(--dsw-alias-border-primary, rgba(127,127,127,.2))' },
+      sectionItem: { paddingTop: 9 },
+      sectionTitleInput: { width: '100%', minWidth: 0, fontSize: 12.5, fontWeight: 650, padding: '6px 0', border: 'none', borderBottom: '1px solid transparent', outline: 'none', outlineOffset: 3, background: 'transparent', color: 'inherit' },
+      iconButton: { width: 30, height: 30, display: 'inline-flex', justifyContent: 'center', alignItems: 'center', flexShrink: 0, border: 'none', borderRadius: 6, color: 'inherit', background: 'transparent', cursor: 'pointer' },
+      textarea: (minHeight) => ({
+        width: '100%',
+        boxSizing: 'border-box',
+        minHeight,
+        resize: 'vertical',
+        fontSize: 12.5,
+        lineHeight: 1.55,
+        padding: '6px 10px',
+        borderRadius: 6,
+        border: '1px solid var(--dsw-alias-border-primary, rgba(127,127,127,.3))',
+        background: 'var(--dsw-alias-bg-secondary, rgba(127,127,127,.06))',
+        color: 'inherit',
+      }),
+      toggleRow: { display: 'flex', alignItems: 'center', gap: 8, margin: '2px 0 4px' },
+      toggle: (on) => ({
+        width: 34,
+        height: 19,
+        borderRadius: 10,
+        border: 'none',
+        cursor: 'pointer',
+        position: 'relative',
+        background: on ? '#34a46f' : 'var(--dsw-alias-bg-secondary, rgba(127,127,127,.35))',
+        transition: 'background .15s',
+      }),
+      toggleKnob: (on) => ({
+        position: 'absolute',
+        top: 2,
+        left: on ? 17 : 2,
+        width: 15,
+        height: 15,
+        borderRadius: '50%',
+        background: '#fff',
+        transition: 'left .15s',
+      }),
+      button: (primary) => ({
+        border: 'none',
+        cursor: 'pointer',
+        fontSize: 12.5,
+        padding: '6px 16px',
+        borderRadius: 6,
+        marginRight: 8,
+        fontWeight: primary ? 600 : 400,
+        background: primary ? 'var(--dsw-alias-bg-secondary, rgba(127,127,127,.18))' : 'transparent',
+        color: 'inherit',
+      }),
+      danger: { border: 'none', cursor: 'pointer', fontSize: 12, padding: '6px 12px', borderRadius: 6, background: 'transparent', color: '#d05656' },
+      status: { fontSize: 12, margin: '10px 0 0', opacity: 0.75 },
+      error: { fontSize: 12, margin: '10px 0 0', color: '#d05656' },
+      hint: { fontSize: 12.5, opacity: 0.7 },
+      idBadge: { fontSize: 11, opacity: 0.6, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' },
+      singleHint: { fontSize: 11.5, opacity: 0.55, margin: '10px 0 0' },
+    }
+
+    const valid = (scenario) => Boolean(String(scenario.label ?? '').trim())
+
+    function ScenarioForm({ t, scenario, writable, onChange, status, onRetry, isStaged }) {
+      const fixed = scenario.id === 'generic'
+      const [enteringKey, setEnteringKey] = useState(null)
+      const [sections, setSections] = useState(() => createSectionDrafts(sectionsFor(scenario, t)))
+      const sectionsRef = useRef(sections)
+      const nextKey = useRef(sections.length)
+      const focusedKey = useRef(null)
+      const [editors, setEditors] = useState({})
+      const dirtyFields = useRef(new Set(isStaged ? ['label', 'match'] : []))
+      const updateDrafts = (next) => { sectionsRef.current = next; setSections(next) }
+      const saveScenario = (change = {}, sectionsChanged = true, defer = false) => onChange({ ...scenario, ...change, sections: savedSections(sectionsRef.current) }, false, sectionsChanged ? 'sections' : 'fields', defer)
+      const setField = (field) => (event) => { dirtyFields.current.add(field); saveScenario({ [field]: event.target.value }, false, true) }
+      const commitField = (field) => (event) => { if (dirtyFields.current.delete(field)) saveScenario({ [field]: event.target.value }, false) }
+      const addSection = (title) => {
+        const key = ++nextKey.current
+        updateDrafts([{ key, title, content: '', saved: null }, ...sectionsRef.current])
+        setEnteringKey(key)
+      }
+      const updateSection = (key, change) => updateDrafts(sectionsRef.current.map((item) => item.key === key ? { ...item, ...change } : item))
+      const commitSection = (key) => {
+        const next = commitSectionDraft(sectionsRef.current, key)
+        if (next) { updateDrafts(next); saveScenario() }
+      }
+      const setSectionEnabled = (key, enabled) => {
+        const item = sectionsRef.current.find((entry) => entry.key === key)
+        updateDrafts(toggleSectionDraft(sectionsRef.current, key, enabled))
+        if (item?.saved) saveScenario()
+      }
+      const deleteSection = (key) => {
+        const item = sectionsRef.current.find((entry) => entry.key === key)
+        updateDrafts(sectionsRef.current.filter((entry) => entry.key !== key))
+        if (item?.saved) saveScenario()
+      }
+      return h('div', null,
+        status && status.kind !== 'ok' && status.text !== 'saving' ? h('p', { style: status.kind === 'error' ? styles.error : styles.status, role: 'status' },
+          t(status.text === 'saved' && sections.some((item) => !item.title.trim() || !item.content.trim()) ? 'savedIncomplete' : status.text),
+          status.detail ? `: ${status.detail}` : '',
+          status.kind === 'error' ? h('button', { style: styles.button(false), onClick: onRetry }, t('retry')) : null,
+        ) : null,
+        fixed ? h('p', { style: styles.fieldHint }, t('fixedHint')) : null,
+        h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(150px, auto)', gap: 20, alignItems: 'end' } },
+          h('div', null,
+            fixed ? h('div', { style: { ...styles.fieldLabel, fontSize: 13, fontWeight: 400 } }, `${t('fieldName')}：${scenario.label}`)
+              : h(React.Fragment, null,
+                h('div', { style: styles.fieldLabel }, t('fieldName')),
+                h('input', { style: styles.input, value: scenario.label, 'aria-label': t('fieldName'), onChange: setField('label'), onBlur: commitField('label'), disabled: !writable }),
+              ),
+          ),
+          h('div', { style: { ...styles.toggleRow, minHeight: 32, justifyContent: 'flex-end' } },
+            UI ? h(UI.SwitchRoot, {
+              style: styles.toggle(scenario.enabled), checked: scenario.enabled,
+              'aria-label': t('fieldEnabled'), disabled: !writable,
+              onCheckedChange: (enabled) => saveScenario({ enabled }, false),
+            }, h(UI.SwitchThumb, { style: styles.toggleKnob(scenario.enabled) })) : h('button', {
+              type: 'button', style: styles.toggle(scenario.enabled), role: 'switch',
+              'aria-label': t('fieldEnabled'), 'aria-checked': scenario.enabled, disabled: !writable,
+              onClick: () => saveScenario({ enabled: !scenario.enabled }, false),
+            }, h('span', { style: styles.toggleKnob(scenario.enabled) })),
+            h('span', { style: { fontSize: 12.5, fontWeight: 600 } }, t('fieldEnabled')),
+          ),
+        ),
+        !scenario.enabled ? h('p', { style: styles.fieldHint }, t('enabledHint')) : null,
+        fixed ? h('div', { style: { fontSize: 13, lineHeight: 1.55, margin: '11px 0 5px' } }, `${t('fieldMatch')}：${scenario.match}`)
+          : h(React.Fragment, null,
+            h('div', { style: styles.fieldLabel }, t('fieldMatch')),
+            h('div', { style: styles.fieldHint }, t('fieldMatchHint')),
+            h('textarea', { style: styles.textarea(56), value: scenario.match, 'aria-label': t('fieldMatch'), onChange: setField('match'), onBlur: commitField('match'), disabled: !writable }),
+          ),
+        h('div', { style: styles.sectionHeading },
+          h('h3', { style: { margin: 0, fontSize: 14, fontWeight: 650 } }, t('sectionsHeading')),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+            !sections.some((item) => ['正向参考', 'positive examples'].includes(item.title.trim().toLowerCase())) ? h('button', {
+              type: 'button', disabled: !writable, style: { ...styles.button(false), marginRight: 0 },
+              onClick: () => addSection(t('recommendedSection')),
+            }, `+ ${t('recommendedSection')}`) : null,
+            h('button', { type: 'button', className: 'plain-speak-icon-button', style: styles.iconButton, title: t('addSection'), 'aria-label': t('addSection'), disabled: !writable, onClick: () => addSection('') }, h(ActionIcon, { type: 'plus' })),
+          ),
+        ),
+        h('p', { style: styles.fieldHint }, t('sectionHint')),
+        ...sections.map((section, index) => h('div', {
+          key: section.key,
+          className: section.key === enteringKey ? 'plain-speak-section plain-speak-section-enter' : 'plain-speak-section',
+          onAnimationEnd: (event) => { if (event.target === event.currentTarget && event.animationName === 'plain-speak-section-in') setEnteringKey((key) => key === section.key ? null : key) },
+          onBlur: (event) => { if (!event.currentTarget.contains(event.relatedTarget)) commitSection(section.key) },
+          style: styles.sectionItem,
+        },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 } },
+            h('input', { className: 'plain-speak-section-title', style: styles.sectionTitleInput, ref: (node) => { if (node && enteringKey === section.key && focusedKey.current !== section.key) { focusedKey.current = section.key; node.focus({ preventScroll: true }) } }, value: section.title, placeholder: t('sectionTitle'), 'aria-label': t('sectionTitle'), disabled: !writable, onChange: (event) => updateSection(section.key, { title: event.target.value }) }),
+            h('button', { type: 'button', className: 'plain-speak-icon-button', style: { ...styles.iconButton, fontWeight: 650, background: editors[section.key] ? 'var(--dsw-alias-bg-secondary, rgba(127,127,127,.18))' : 'transparent' }, title: t('editorToggle'), 'aria-label': `${t('editorToggle')}: ${section.title || index + 1}`, 'aria-pressed': !!editors[section.key], disabled: !writable, onClick: () => setEditors((current) => ({ ...current, [section.key]: !current[section.key] })) }, 'Aa'),
+            UI ? h(UI.SwitchRoot, {
+              style: { ...styles.toggle(section.enabled !== false), flexShrink: 0 }, checked: section.enabled !== false,
+              'aria-label': `${t('sectionEnabled')}: ${section.title || index + 1}`, disabled: !writable,
+              onCheckedChange: (enabled) => setSectionEnabled(section.key, enabled),
+            }, h(UI.SwitchThumb, { style: styles.toggleKnob(section.enabled !== false) })) : h('button', {
+              type: 'button', style: { ...styles.toggle(section.enabled !== false), flexShrink: 0 }, role: 'switch',
+              'aria-label': `${t('sectionEnabled')}: ${section.title || index + 1}`, 'aria-checked': section.enabled !== false,
+              disabled: !writable, onClick: () => setSectionEnabled(section.key, section.enabled === false),
+            }, h('span', { style: styles.toggleKnob(section.enabled !== false) })),
+            h('button', { type: 'button', className: 'plain-speak-icon-button', style: { ...styles.iconButton, opacity: 0.6 }, title: t('deleteSection'), 'aria-label': `${t('deleteSection')}: ${section.title || index + 1}`, disabled: !writable, onClick: () => { if (window.confirm(t('deleteSectionPrompt'))) deleteSection(section.key) } }, h(ActionIcon, { type: 'delete' })),
+          ),
+          (!section.title.trim() || !section.content.trim()) && (section.saved || section.title.trim() || section.content.trim()) ? h('p', { style: styles.error, role: 'status' }, t('sectionIncomplete'))
+            : section.title.trim() && section.content.trim() && (!section.saved || section.saved.title !== section.title || section.saved.content !== section.content) ? h('p', { style: styles.fieldHint, role: 'status' }, t('sectionPending')) : null,
+          editors[section.key] ? h(React.Fragment, null,
+            h('p', { style: styles.fieldHint }, t('editorHint')),
+            h(RichTextEditor, { value: section.content, onChange: (content) => updateSection(section.key, { content }), disabled: !writable, ariaLabel: `${t('sectionContent')}: ${section.title || index + 1}`, t }),
+          ) : h('textarea', { style: styles.textarea(60), value: section.content, placeholder: t('sectionContent'), 'aria-label': `${t('sectionContent')}: ${section.title || index + 1}`, disabled: !writable, onChange: (event) => updateSection(section.key, { content: event.target.value }) }),
+        )),
+      )
+    }
+
+    function ScenarioPage({ t, form }) {
+      const snapshot = useFormSnapshot(form)
+      const [activeId, setActiveId] = useState(null)
+      const [drafts, setDrafts] = useState({})
+      const [statuses, setStatuses] = useState({})
+      const [toast, setToast] = useState(null)
+      const toastDelay = useRef(null)
+      useEffect(() => () => clearTimeout(toastDelay.current), [])
+      useEffect(() => {
+        if (!toast) return
+        const timer = setTimeout(() => setToast(null), 2500)
+        return () => clearTimeout(timer)
+      }, [toast])
+      const draftsRef = useRef({})
+      const pending = useRef(new Map())
+      const running = useRef(false)
+      const sequence = useRef(0)
+      const seeding = useRef(false)
+
+      useEffect(() => {
+        if (seeding.current || snapshot.status !== 'ready' || !snapshot.writable) return
+        const scenarios = snapshot.value?.scenarios
+        if (Array.isArray(scenarios) && scenarios.length > 0) return
+        seeding.current = true
+        form.set('scenarios', BUILTIN_SCENARIOS).then((ok) => { if (!ok) seeding.current = false })
+      }, [form, snapshot])
+
+      const setDraft = (id, value) => {
+        const next = { ...draftsRef.current }
+        if (value == null) delete next[id]
+        else next[id] = value
+        draftsRef.current = next
+        setDrafts(next)
+      }
+      const setStatus = (id, value) => setStatuses((prev) => ({ ...prev, [id]: value }))
+
+      // Serialize writes of the whole array; newer changes to the same scenario
+      // replace pending ones, and each write starts from the latest snapshot.
+      const drain = async () => {
+        if (running.current) return
+        running.current = true
+        while (pending.current.size) {
+          const [id, job] = pending.current.entries().next().value
+          pending.current.delete(id)
+          const current = form.getSnapshot()
+          const stored = Array.isArray(current.value?.scenarios) ? current.value.scenarios : []
+          const next = job.remove
+            ? stored.filter((item) => item.id !== id)
+            : stored.some((item) => item.id === id)
+              ? stored.map((item) => {
+                if (item.id !== id) return item
+                return mergeScenarioChanges(item, job.scenario, job.mode)
+              })
+              : [...stored, job.scenario]
+          let ok = false
+          let failure = current.writable ? { kind: 'error', text: 'saveFailed' } : { kind: 'error', text: 'readOnly' }
+          try {
+            if (current.writable) ok = await form.set('scenarios', next)
+          } catch (error) {
+            failure = { kind: 'error', text: 'saveTransportFailed', detail: String(error?.message || error).slice(0, 200) }
+          }
+          if (!ok && job.mode === 'sections' && pending.current.has(id)) pending.current.get(id).mode = 'sections'
+          if (!ok && !pending.current.has(id) && draftsRef.current[id]) {
+            const draft = draftsRef.current[id]
+            setDraft(id, { ...draft, failedMode: job.mode === 'sections' ? 'sections' : draft.failedMode, retryRemove: job.remove || draft.retryRemove })
+            setStatus(id, failure)
+          }
+          if (!pending.current.has(id) && draftsRef.current[id]?.version === job.version) {
+            if (ok) {
+              setDraft(id, null)
+              setStatus(id, { kind: 'ok', text: 'saved' })
+              const sections = sectionsFor(job.scenario, t)
+              clearTimeout(toastDelay.current)
+              toastDelay.current = setTimeout(() => setToast({ text: !job.remove && sections.some((item) => !item.title.trim() || !item.content.trim()) ? 'savedIncomplete' : 'saved' }), 600)
+            } else if (job.remove) {
+              setDraft(id, { ...draftsRef.current[id], removed: false, retryRemove: true })
+            }
+          }
+        }
+        running.current = false
+      }
+      const enqueue = (scenario, remove = false, mode = 'sections', defer = false) => {
+        clearTimeout(toastDelay.current)
+        setToast(null)
+        if (Array.isArray(scenario.sections)) {
+          const { criteria, format, disclosure, ...canonical } = scenario
+          scenario = canonical
+        }
+        const id = scenario.id
+        const previous = draftsRef.current[id]
+        const version = ++sequence.current
+        setDraft(id, { scenario, version, removed: remove, deferred: defer, failedMode: previous?.failedMode })
+        if (defer) return
+        if (previous?.failedMode === 'sections') mode = 'sections'
+        if (!remove && !valid(scenario)) {
+          pending.current.delete(id)
+          setStatus(id, { kind: 'info', text: 'incomplete' })
+          return
+        }
+        if (pending.current.get(id)?.mode === 'sections') mode = 'sections'
+        pending.current.set(id, { scenario, version, remove, mode })
+        setStatus(id, { kind: 'info', text: 'saving' })
+        void drain()
+      }
+
+      if (snapshot.status === 'loading') return h('p', { style: styles.hint }, t('loading'))
+      if (snapshot.status === 'unavailable' || !snapshot.value) return h('p', { style: styles.hint }, t('unavailable'))
+      const stored = Array.isArray(snapshot.value.scenarios) ? snapshot.value.scenarios : []
+      const visible = stored.map((item) => { const value = fixedScenarioIdentity(drafts[item.id]?.scenario ?? item); return { ...value, sections: sectionsFor(value, t) } })
+        .filter((item) => !drafts[item.id]?.removed)
+      for (const [id, draft] of Object.entries(drafts)) {
+        if (!draft.removed && !stored.some((item) => item.id === id)) visible.push({ ...draft.scenario, sections: sectionsFor(draft.scenario, t) })
+      }
+      const scenarios = visible.sort((a, b) => (a.id === 'generic' ? -1 : 0) - (b.id === 'generic' ? -1 : 0))
+      const active = scenarios.find((item) => item.id === activeId) ?? scenarios.find((item) => item.id === 'generic') ?? scenarios[0]
+      const add = () => {
+        const taken = new Set([...stored.map((item) => item.id), ...Object.keys(draftsRef.current)])
+        let index = 1
+        while (taken.has(`custom-${index}`)) index++
+        const scenario = { id: `custom-${index}`, label: '', enabled: true, match: '', sections: [] }
+        setDraft(scenario.id, { scenario, version: ++sequence.current, removed: false })
+        setActiveId(scenario.id)
+      }
+      return h('div', { className: 'plain-speak-root', style: styles.root },
+        toast ? h('div', { role: 'status', style: { position: 'fixed', top: 24, left: '50%', transform: 'translateX(-50%)', zIndex: 10000, padding: '9px 16px', borderRadius: 8, background: 'var(--dsw-alias-bg-primary, #fff)', color: 'var(--dsw-alias-text-primary, #222)', boxShadow: '0 4px 18px rgba(0,0,0,.2)', fontSize: 13 } }, t(toast.text)) : null,
+        h('h2', { style: styles.title }, t('title')),
+        h('p', { style: styles.subtitle }, t('subtitle')),
+        snapshot.writable ? null : h('p', { style: styles.error }, t('readOnly')),
+        Object.values(statuses).some((status) => status?.kind === 'error' || status?.text === 'incomplete')
+          ? h('p', { style: styles.error, role: 'alert' }, t('unsavedTabs')) : null,
+        h('style', null, '@keyframes plain-speak-section-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } } .plain-speak-section-enter { animation: plain-speak-section-in 220ms ease-out both; } @media (prefers-reduced-motion: reduce) { .plain-speak-section-enter { animation-duration: 1ms; } } .plain-speak-tab-close { visibility: hidden; } .plain-speak-tab:hover .plain-speak-tab-close, .plain-speak-tab:focus-within .plain-speak-tab-close { visibility: visible; } .plain-speak-icon-button:hover:not(:disabled), .plain-speak-tab-close:hover { background: var(--dsw-alias-bg-secondary, rgba(127,127,127,.12)) !important; } .plain-speak-root input:focus-visible, .plain-speak-root textarea:focus-visible, .plain-speak-root [contenteditable=true]:focus-visible, .plain-speak-root button:focus-visible { outline: 2px solid var(--dsw-alias-border-focus, #4c83e6) !important; outline-offset: 2px; } .plain-speak-root .plain-speak-section input:focus, .plain-speak-root .plain-speak-section textarea:focus, .plain-speak-root .plain-speak-section [contenteditable=true]:focus { outline: none !important; box-shadow: none !important; border-color: var(--dsw-alias-border-primary, rgba(127,127,127,.3)) !important; } .plain-speak-root .plain-speak-section .plain-speak-section-title:focus { border-color: transparent !important; }'),
+        h('div', { style: { ...styles.tabs, overflowX: 'auto', overflowY: 'hidden' } },
+          scenarios.map((scenario) => h('div', { key: scenario.id, className: 'plain-speak-tab', style: { display: 'flex', alignItems: 'center', flexShrink: 0, borderBottom: active?.id === scenario.id ? '2px solid currentColor' : '2px solid transparent' } },
+            h('button', { style: { ...styles.tab(active?.id === scenario.id), paddingRight: scenario.id === 'generic' ? 14 : 4 }, 'aria-current': active?.id === scenario.id ? 'page' : undefined, onClick: () => setActiveId(scenario.id) },
+              scenario.label.trim() || t('newLabel'),
+              statuses[scenario.id]?.kind === 'error' || statuses[scenario.id]?.text === 'incomplete' ? ' *' : ''),
+            scenario.id !== 'generic' && snapshot.writable ? h('button', {
+              type: 'button', className: 'plain-speak-tab-close', title: t('delete'), 'aria-label': `${t('delete')}: ${scenario.label}`,
+              style: { ...styles.iconButton, width: 24, height: 24, marginRight: 4, opacity: 0.7 },
+              onClick: () => { if (window.confirm(t('deletePrompt'))) { if (stored.some((item) => item.id === scenario.id) || pending.current.has(scenario.id) || running.current) enqueue(scenario, true); else { setDraft(scenario.id, null); setStatus(scenario.id, null) } if (active?.id === scenario.id) setActiveId(null) } },
+            }, h(ActionIcon, { type: 'close' })) : null,
+          )),
+          h('button', { style: styles.addTab, title: t('newLabel'), disabled: !snapshot.writable, onClick: add }, t('newTab')),
+        ),
+        h('div', { style: styles.scroller }, active ? h(ScenarioForm, {
+          key: active.id, t, scenario: active, writable: snapshot.writable,
+          isStaged: !!drafts[active.id]?.deferred,
+          status: statuses[active.id], onChange: enqueue,
+          onRetry: () => { const draft = draftsRef.current[active.id]; if (draft) enqueue(draft.scenario, draft.retryRemove || draft.removed) },
+
+        }) : h('p', { style: styles.hint }, t('emptyHint'))),
+      )
+    }
+
+    return {
+      inject: ['slots', 'locale', 'configForms'],
+      apply(ctx) {
+        ctx.effect(() => ctx.locale.register(NS, DICTS), 'plain-speak: dictionaries')
+        const t = ctx.locale.bind(NS)
+        const form = ctx.configForms.get(NAMESPACE)
+        // Left-rail entry above the workspace section (same list as Plugins/Market).
+        ctx.effect(
+          () => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+            name: 'sidebar.panellist',
+            id: PANEL_ID,
+            order: 40,
+            label: () => t('panel'),
+            locale: NS,
+          }, PlainSpeakIcon)),
+          'plain-speak: sidebar entry',
+        )
+        // Main-area management page for the panel id.
+        ctx.effect(
+          () => ctx.slots.inject('main', () => ctx.slots.register({
+            name: 'main',
+            key: PANEL_ID,
+            locale: NS,
+          }, (props) => h(ScenarioPage, { t, form, ...props }))),
+          'plain-speak: management page',
+        )
+      },
+    }
+  },
+})

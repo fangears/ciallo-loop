@@ -1,0 +1,42 @@
+{
+  "name": "@local/ciallo-loop",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Registers a wrapper model route ('Plain-speak') that runs a scenario-based optimization loop on each turn's final text output, with agent-facing scenario management tools.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "scenario-defaults.js",
+    "section-drafts.js",
+    "rich-editor.source.js",
+    "client.js",
+    "client.source.js",
+    "ui-library.js",
+    "build-client.mjs",
+    "THIRD_PARTY_NOTICES.txt",
+    "cordis.patch.yml",
+    "README.md",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  }
+}

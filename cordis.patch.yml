@@ -1,0 +1,7 @@
+- insert:
+    - id: ciallo-output-loop
+      name: '@local/ciallo-loop'
+      config:
+        provider: ciallo-zai
+        innerProvider: zai-coding-cn
+        suffix: "\n\nCiallo～(∠・ω< )"
