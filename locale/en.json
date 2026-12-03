@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Plain-speak output loop",
-    "description": "Registers a wrapper model route (default ciallo-zai) that delegates to zai-coding-cn, then runs a small scenario-based optimization loop on each turn's final text answer: classify (tech-dev / generic, customizable), critique against the scenario's criteria and format contract, and rewrite when needed — with progressive-disclosure budgets for long content. Adds up to three auxiliary model calls per optimized output (usage is aggregated); any failure degrades to the plain draft without touching the conversation. Built-in scenarios are written to plugins-data on first activation and can be viewed and edited there. Select the Plain-speak route in a session's model picker to use it; removing the plugin removes the route.",
+    "description": "Active as soon as it is enabled, for every model: runs a small scenario-based optimization loop on each turn's final text answer — classify (generic by default, customizable), critique against the scenario's criteria and format contract, and rewrite when needed — with progressive-disclosure budgets for long content. Adds up to three auxiliary model calls per optimized output (usage is aggregated); any failure degrades to the plain draft without touching the conversation. Tool-call steps and too-short replies are not optimized. Built-in scenarios are written to plugins-data on first activation and can be viewed and edited there. Removing the plugin restores plain output.",
     "detail": "docs/DETAIL.md"
   }
 }

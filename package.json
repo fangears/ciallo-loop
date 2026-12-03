@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Registers a wrapper model route ('Plain-speak') that runs a scenario-based optimization loop on each turn's final text output, with agent-facing scenario management tools.",
+  "description": "Active as soon as it is enabled: runs a scenario-based optimization loop on each turn's final text output of every model, with agent-facing scenario management tools.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

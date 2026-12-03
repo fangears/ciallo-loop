@@ -4,9 +4,9 @@ Optimizes every turn's final text answer, and runs a small scenario-based optimi
 
 ## How it works
 
-The plugin registers a wrapper adapter on a **new provider route** (default `ciallo-zai`) that delegates every request to the inner route (default `zai-coding-cn`) through `ctx.llm.stream()`. Credentials, retry policy, model catalog, and model metadata all come from the inner route.
+The plugin is active as soon as it is enabled, for **every model**: a `llm/stream` waterfall listener wraps each model call's chunk stream. Requests themselves are untouched — the same provider, credentials, and model catalog as without the plugin.
 
-For a turn's **final text output** (terminal `stop` finish, no tool calls) the adapter buffers the response and runs an optimization loop of at most three auxiliary calls on the inner route:
+For a turn's **final text output** (terminal `stop` finish, no tool calls) the listener buffers the response and runs an optimization loop of at most three auxiliary calls on the same model:
 
 1. **Classify** — picks a scenario from the registry and returns `{"scenario":"<id>"}`. Unmatched requests fall to `generic`.
 2. **Critique** — judges the draft against the scenario's optimization criteria, format contract, and progressive-disclosure rules, returning `{"pass":bool,"issues":[...]}`. A passing draft skips step 3.
@@ -20,7 +20,7 @@ The built-in default contains only `generic` (通用), a fallback for all tasks.
 
 ## Costs, limits, and safety
 
-- Each optimized final output adds up to three auxiliary model calls on the inner route (classify + critique + optional revise); the aggregate token usage is reported on the emitted stream.
+- Each optimized final output adds up to three auxiliary model calls on the same model (classify + critique + optional revise); the aggregate token usage is reported on the emitted stream.
 - The full response is buffered before re-emission, so the first visible token arrives after the loop completes.
 - Every auxiliary failure, abort (user stop), or parse miss degrades to the plain draft — the main conversation never breaks.
 - A replay envelope is dropped on modified outputs because the block content changes.
@@ -36,4 +36,4 @@ Built-in scenario: `generic` (通用). Deleting a custom scenario removes it fro
 
 ## Data flow
 
-Requests go to the same inner provider with the same credentials; the plugin adds only the auxiliary optimization calls described above. Removing the plugin unregisters the route immediately; past messages keep their recorded text.
+Requests go to the same model with the same credentials; the plugin adds only the auxiliary optimization calls described above (which are marked so the listener never intercepts itself). Removing the plugin restores plain output immediately; past messages keep their recorded text.

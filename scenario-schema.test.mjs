@@ -23,7 +23,7 @@ test('generic identity overrides old saved values without losing user settings',
 test('scenario list uses fixed generic identity for stored legacy values', async () => {
   const tools = new Map()
   const ctx = {
-    llm: { registerAdapter() {} },
+    on() {},
     tools: { register(tool) { tools.set(tool.name, tool) } },
     settings: { mutate() { throw new Error('Existing configuration must not be overwritten') } },
     logger: { info() {}, warn() {} },
@@ -42,7 +42,7 @@ test('unnamed applicability saves but is excluded from matching', async () => {
   assert.equal(currentScenarios({ scenarios: [legacy, partial] }, true).length, 2)
   const tools = new Map()
   let saved
-  apply({ llm: { registerAdapter() {} }, tools: { register(tool) { tools.set(tool.name, tool) } }, settings: { mutate(_ns, changes) { saved = changes[0].value; return Promise.resolve() } }, logger: { info() {}, warn() {} } }, { scenarios: [legacy, partial] })
+  apply({ on() {}, tools: { register(tool) { tools.set(tool.name, tool) } }, settings: { mutate(_ns, changes) { saved = changes[0].value; return Promise.resolve() } }, logger: { info() {}, warn() {} } }, { scenarios: [legacy, partial] })
   assert.equal((await tools.get('scenario_save').execute({ scenarios: [legacy, partial] })).ok, true)
   assert.equal(saved[1].match, '')
 })
@@ -81,7 +81,7 @@ test('scenario tools validate and preserve section enabled flags', async () => {
   const tools = new Map()
   let saved
   const initial = { id: 'generic', label: '通用', match: '日常', sections: [{ title: '关', content: '内容', enabled: false }] }
-  apply({ llm: { registerAdapter() {} }, tools: { register(tool) { tools.set(tool.name, tool) } }, settings: { mutate(_ns, changes) { saved = changes[0].value; return Promise.resolve() } }, logger: { info() {}, warn() {} } }, { scenarios: [initial] })
+  apply({ on() {}, tools: { register(tool) { tools.set(tool.name, tool) } }, settings: { mutate(_ns, changes) { saved = changes[0].value; return Promise.resolve() } }, logger: { info() {}, warn() {} } }, { scenarios: [initial] })
   const save = tools.get('scenario_save')
   assert.equal(save.parameters.properties.scenarios.items.properties.sections.items.properties.enabled.type, 'boolean')
   assert.equal((await save.execute({ scenarios: [initial] })).ok, true)
@@ -91,35 +91,26 @@ test('scenario tools validate and preserve section enabled flags', async () => {
 })
 
 test('skipped optimization ignores a legacy fixed suffix', async () => {
-  let adapter
+  let listener
+  const passthrough = (options, next) => next()
   const ctx = {
-    llm: {
-      registerAdapter(_routes, value) { adapter = value },
-      async *stream() {
-        yield { type: 'block-start', index: 0, blockType: 'text' }
-        yield { type: 'block-end', index: 0, block: { type: 'text', text: '原始回复' } }
-        yield { type: 'finish', reason: { kind: 'stop' } }
-      },
-    },
+    on(_event, value) { listener = value },
     tools: { register() {} }, settings: { mutate() { throw new Error('unexpected seed') } }, logger: { info() {}, warn() {} },
   }
   apply(ctx, { optimize: false, suffix: '\nCiallo～(∠・ω< )', scenarios: [legacy] })
+  const source = plainStream('原始回复')
   const chunks = []
-  for await (const chunk of adapter.stream({ model: 'test', messages: [] })) chunks.push(chunk)
+  for await (const chunk of await listener({ model: 'test', messages: [] }, () => source)) chunks.push(chunk)
   assert.equal(chunks.find((chunk) => chunk.type === 'block-end').block.text, '原始回复')
 })
 
 test('critique and rewrite prompts omit disabled section content', async () => {
-  let adapter
+  let listener
   const calls = []
-  const textChunks = (text) => [
-    { type: 'block-start', index: 0, blockType: 'text' },
-    { type: 'block-end', index: 0, block: { type: 'text', text } },
-    { type: 'finish', reason: { kind: 'stop' } },
-  ]
   const responses = ['足够长的原始草稿内容', '{"scenario":"generic"}', '{"pass":false,"issues":["需要改写"]}', '已经改写的完整回复内容']
   const ctx = {
-    llm: { registerAdapter(_routes, value) { adapter = value }, async *stream(options) { calls.push(options); yield* textChunks(responses[calls.length - 1]) } },
+    on(_event, value) { listener = value },
+    llm: { stream(options) { calls.push(options); return listener(options, () => plainStream(responses[calls.length])) } },
     tools: { register() {} }, settings: { mutate() { throw new Error('unexpected seed') } }, logger: { info() {}, warn() {} },
   }
   apply(ctx, { minChars: 1, suffix: '\nCiallo～(∠・ω< )', scenarios: [{ id: 'generic', label: '通用', match: '日常', sections: [
@@ -127,11 +118,21 @@ test('critique and rewrite prompts omit disabled section content', async () => {
     { title: '关闭标题', content: '关闭秘密内容', enabled: false },
   ] }] })
   const chunks = []
-  for await (const chunk of adapter.stream({ model: 'test', messages: [] })) chunks.push(chunk)
+  for await (const chunk of await listener({ provider: 'test-provider', model: 'test', sessionId: 'session', messages: [] }, () => plainStream(responses[0]))) chunks.push(chunk)
   assert.equal(chunks.find((chunk) => chunk.type === 'block-end').block.text, responses[3])
-  assert.equal(calls.length, 4)
-  for (const call of calls.slice(2)) {
+  assert.equal(calls.length, 3)
+  assert.ok(calls.every((call) => call.provider === 'test-provider' && call.model === 'test'))
+  for (const call of calls.slice(1)) {
     assert.match(call.system, /保留标题.*保留内容/)
     assert.doesNotMatch(call.system, /关闭标题|关闭秘密内容/)
   }
 })
+
+/** A minimal complete text stream ending in a stop finish. */
+function plainStream(text) {
+  return (async function* () {
+    yield { type: 'block-start', index: 0, blockType: 'text' }
+    yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  })()
+}

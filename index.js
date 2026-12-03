@@ -1,23 +1,21 @@
-// Plain-speak output loop (v3)
+// Plain-speak output loop (v4)
 //
-// Registers a wrapper LLM adapter on a new provider route. Every request on
-// that route is delegated to the inner provider route through `ctx.llm.stream()`.
+// Active as soon as the plugin is enabled: a `llm/stream` waterfall listener
+// wraps every model call's chunk stream. For a turn's final text output
+// (terminal `stop` finish, no tool calls) it runs a small optimization loop:
+// classify a scenario, critique the draft against that scenario's contract,
+// rewrite when needed. The scenario registry is the plugin's own `scenarios`
+// volatile config field: the settings page and the scenario_* tools both write
+// it through the settings channel, which persists through the active profile's
+// Cordis patch.
 //
-// For a turn's final text output (terminal `stop` finish, no tool calls) the
-// adapter runs a small in-adapter optimization loop: classify a scenario,
-// critique the draft against that scenario's contract, rewrite when needed.
-// The scenario registry is the plugin's own `scenarios` volatile config field:
-// the settings page and the scenario_* tools both write it through the
-// settings channel, which persists through the active profile's Cordis patch.
-//
-// Every auxiliary failure, abort, or parse miss degrades to the plain draft,
-// never breaking the main conversation.
+// The loop's own auxiliary calls are marked in a WeakSet so the listener never
+// intercepts itself. Every auxiliary failure, abort, or parse miss degrades to
+// the plain draft, never breaking the main conversation.
 
 import Schema from './vendor/schemastery.mjs'
 import { GENERIC_IDENTITY, GENERIC_SECTIONS, fixedScenarioIdentity } from './scenario-defaults.js'
 
-const DEFAULT_PROVIDER = 'ciallo-zai'
-const DEFAULT_INNER_PROVIDER = 'zai-coding-cn'
 const DEFAULT_MIN_CHARS = 60
 /** Settings namespace == the profile entry id declared in cordis.patch.yml. */
 export const SETTINGS_NAMESPACE = 'ciallo-output-loop'
@@ -44,8 +42,6 @@ const scenarioSchema = Schema.object({
 
 /** Plugin configuration; `scenarios` is the live, settings-persisted store. */
 export const Config = Schema.object({
-  provider: Schema.string().default(DEFAULT_PROVIDER).hidden(),
-  innerProvider: Schema.string().default(DEFAULT_INNER_PROVIDER).hidden(),
   minChars: Schema.number().default(DEFAULT_MIN_CHARS),
   optimize: Schema.boolean().default(true),
   scenarios: Schema.array(scenarioSchema).volatile(),
@@ -53,125 +49,90 @@ export const Config = Schema.object({
 
 export const inject = ['llm', 'tools', 'settings']
 
+/** Auxiliary (classify/critique/revise) streams, excluded from interception. */
+const auxRequests = new WeakSet()
+
 export function apply(ctx, config) {
-  const provider = nonEmptyString(config?.provider) ?? DEFAULT_PROVIDER
-  const innerProvider = nonEmptyString(config?.innerProvider) ?? DEFAULT_INNER_PROVIDER
   const minChars = positiveNumber(config?.minChars) ?? DEFAULT_MIN_CHARS
   const optimize = config?.optimize !== false
 
-  const adapter = {
-    providerInfo(route) {
-      return { id: route, name: '说人话' }
-    },
+  ctx.on('llm/stream', (options, next) => {
+    const source = next()
+    // The waterfall contract requires the listener to return the stream
+    // synchronously; the optimization runs inside an async generator.
+    if (!optimize || auxRequests.has(options) || !options.sessionId) return source
+    return optimizeStream(ctx, config, options, source, minChars)
+  })
 
-    providerRetryPolicy() {
-      // Unknown routes throw inside the runtime, and activation order does not
-      // guarantee the inner adapter is registered yet; fall back to defaults.
-      try {
-        return ctx.llm.providerRetryPolicy(innerProvider)
-      } catch {
-        return undefined
-      }
-    },
-
-    imageRequestPricing() {
-      return undefined
-    },
-
-    imageRequestTarget(_route, _model, image) {
-      return { width: image.width, height: image.height, maxBytes: image.bytes }
-    },
-
-    listModels(route) {
-      // The runtime validates that every catalog entry names the queried
-      // route, so re-own the inner route's models under the wrapper route.
-      return ctx.llm.listModels(innerProvider).then((models) =>
-        models.map((model) => ({ ...model, provider: route })),
-      )
-    },
-
-    async resolveModel(route, model, signal) {
-      const info = await ctx.llm.resolveModelInfo(innerProvider, model, signal)
-      return { ...info, provider: route }
-    },
-
-    async prepareCall(route, model, signal) {
-      return {
-        model: await this.resolveModel(route, model, signal),
-        stream: (options) => this.stream(options),
-      }
-    },
-
-    async *stream(options) {
-      const chunks = []
-      for await (const chunk of ctx.llm.stream({ ...options, provider: innerProvider })) {
-        chunks.push(chunk)
-      }
-
-      const finish = findLast(chunks, (chunk) => chunk.type === 'finish')
-      const isFinalTextOutput = finish?.reason?.kind === 'stop'
-      if (!isFinalTextOutput) {
-        yield* chunks
-        return
-      }
-
-      const draft = extractLastText(chunks)
-      if (!optimize || draft.length < minChars) {
-        yield* chunks
-        return
-      }
-
-      const auxUsages = []
-      try {
-        const scenarios = currentScenarios(config)
-        // Zero enabled scenarios: skip the optimization loop entirely.
-        if (scenarios.length === 0) {
-          ctx.logger.info('ciallo-loop: no enabled scenario, skipping optimization')
-          yield* chunks
-          return
-        }
-        const lastUser = extractLastUserText(options.messages)
-
-        // 1. Classify the scenario.
-        const scenario = await classifyScenario(ctx, scenarios, lastUser, draft, options, auxUsages, innerProvider)
-        ctx.logger.info(`ciallo-loop: scenario="${scenario.id}", running critique`)
-
-        // 2. Critique against the scenario contract.
-        const verdict = await critiqueDraft(ctx, scenario, draft, options, auxUsages, innerProvider)
-
-        // 3. Revise only when the critique failed.
-        let baseText = draft
-        if (verdict && verdict.pass === false && Array.isArray(verdict.issues) && verdict.issues.length > 0) {
-          const revised = await reviseDraft(ctx, scenario, draft, verdict.issues, options, auxUsages, innerProvider)
-          if (revised && revised.length >= Math.min(draft.length * 0.3, 40)) {
-            baseText = revised
-            ctx.logger.info('ciallo-loop: revision applied')
-          } else {
-            ctx.logger.warn('ciallo-loop: revision unusable, keeping draft')
-          }
-        } else {
-          ctx.logger.info('ciallo-loop: draft passed critique')
-        }
-
-        yield* emitReplaced(chunks, baseText, sumUsage(auxUsages, collectUsage(chunks)))
-      } catch (error) {
-        if (options.signal?.aborted) {
-          ctx.logger.info('ciallo-loop: aborted, falling back to draft')
-        } else {
-          ctx.logger.warn(`ciallo-loop: optimization degraded to draft (${errorMessage(error)})`)
-        }
-        yield* chunks
-      }
-    },
-  }
-
-  ctx.llm.registerAdapter([provider], adapter)
   registerScenarioTools(ctx, config)
   seedScenarios(ctx, config)
 
-  ctx.logger.info(
-    `ciallo-loop: provider "${provider}" wraps "${innerProvider}"; scenario loop on final outputs (min ${minChars} chars)`,
-  )
+  ctx.logger.info(`ciallo-loop: llm/stream listener active; scenario loop on final outputs (min ${minChars} chars)`)
+}
+
+/**
+ * The optimization loop as an async generator wrapping one model stream. The
+ * whole stream is buffered first because replacement must know whether the
+ * output is a turn's final text output before deciding to run the loop.
+ */
+async function* optimizeStream(ctx, config, options, source, minChars) {
+  const chunks = []
+  for await (const chunk of source) chunks.push(chunk)
+
+  const finish = findLast(chunks, (chunk) => chunk.type === 'finish')
+  const isFinalTextOutput = finish?.reason?.kind === 'stop'
+  if (!isFinalTextOutput) {
+    yield* chunks
+    return
+  }
+
+  const draft = extractLastText(chunks)
+  if (draft.length < minChars) {
+    yield* chunks
+    return
+  }
+
+  const auxUsages = []
+  try {
+    const scenarios = currentScenarios(config)
+    // Zero enabled scenarios: skip the optimization loop entirely.
+    if (scenarios.length === 0) {
+      ctx.logger.info('ciallo-loop: no enabled scenario, skipping optimization')
+      yield* chunks
+      return
+    }
+    const lastUser = extractLastUserText(options.messages)
+
+    // 1. Classify the scenario.
+    const scenario = await classifyScenario(ctx, scenarios, lastUser, draft, options, auxUsages)
+    ctx.logger.info(`ciallo-loop: scenario="${scenario.id}", running critique`)
+
+    // 2. Critique against the scenario contract.
+    const verdict = await critiqueDraft(ctx, scenario, draft, options, auxUsages)
+
+    // 3. Revise only when the critique failed.
+    let baseText = draft
+    if (verdict && verdict.pass === false && Array.isArray(verdict.issues) && verdict.issues.length > 0) {
+      const revised = await reviseDraft(ctx, scenario, draft, verdict.issues, options, auxUsages)
+      if (revised && revised.length >= Math.min(draft.length * 0.3, 40)) {
+        baseText = revised
+        ctx.logger.info('ciallo-loop: revision applied')
+      } else {
+        ctx.logger.warn('ciallo-loop: revision unusable, keeping draft')
+      }
+    } else {
+      ctx.logger.info('ciallo-loop: draft passed critique')
+    }
+
+    yield* emitReplaced(chunks, baseText, sumUsage(auxUsages, collectUsage(chunks)))
+  } catch (error) {
+    if (options.signal?.aborted) {
+      ctx.logger.info('ciallo-loop: aborted, falling back to draft')
+    } else {
+      ctx.logger.warn(`ciallo-loop: optimization degraded to draft (${errorMessage(error)})`)
+    }
+    yield* chunks
+  }
 }
 
 /**
@@ -349,7 +310,7 @@ const SCENARIO_FIELD_LABELS = {
 // Optimization loop steps
 // ---------------------------------------------------------------------------
 
-async function classifyScenario(ctx, scenarios, lastUser, draft, options, auxUsages, innerProvider) {
+async function classifyScenario(ctx, scenarios, lastUser, draft, options, auxUsages) {
   const catalog = scenarios
     .map((scenario) => `- ${scenario.id}（${scenario.label}）：${scenario.match}`)
     .join('\n')
@@ -359,7 +320,6 @@ async function classifyScenario(ctx, scenarios, lastUser, draft, options, auxUsa
     options,
     auxUsages,
     120,
-    innerProvider,
   )
   const parsed = extractJson(response)
   const id = typeof parsed?.scenario === 'string' ? parsed.scenario : 'generic'
@@ -373,7 +333,7 @@ export function scenarioSections(scenario) {
     .map(([title, key]) => ({ title, content: scenario[key] }))
 }
 
-async function critiqueDraft(ctx, scenario, draft, options, auxUsages, innerProvider) {
+async function critiqueDraft(ctx, scenario, draft, options, auxUsages) {
   return await auxCall(ctx,
     [
       '你是回复质量评审。只输出 JSON：{"pass": true/false, "issues": ["问题1", "问题2"]}，问题要具体可执行，最多 5 条，不要输出其他内容。',
@@ -383,11 +343,10 @@ async function critiqueDraft(ctx, scenario, draft, options, auxUsages, innerProv
     options,
     auxUsages,
     500,
-    innerProvider,
   ).then((text) => extractJson(text))
 }
 
-async function reviseDraft(ctx, scenario, draft, issues, options, auxUsages, innerProvider) {
+async function reviseDraft(ctx, scenario, draft, issues, options, auxUsages) {
   const cap = typeof scenario.maxTokensCap === 'number' ? scenario.maxTokensCap : draft.length * 2 + 512
   return await auxCall(ctx,
     [
@@ -399,20 +358,22 @@ async function reviseDraft(ctx, scenario, draft, issues, options, auxUsages, inn
     options,
     auxUsages,
     cap,
-    innerProvider,
   )
 }
 
-async function auxCall(ctx, systemText, userText, options, auxUsages, maxTokens, innerProvider) {
+async function auxCall(ctx, systemText, userText, options, auxUsages, maxTokens) {
   const chunks = []
-  for await (const chunk of ctx.llm.stream({
-    provider: innerProvider,
+  const request = {
+    provider: options.provider,
     model: options.model,
     system: systemText,
     messages: [{ role: 'user', content: [{ type: 'text', text: userText }] }],
     ...(maxTokens !== undefined ? { maxTokens } : {}),
     signal: options.signal,
-  })) {
+  }
+  auxRequests.add(request)
+  const source = ctx.llm.stream(request)
+  for await (const chunk of source) {
     chunks.push(chunk)
   }
   const usage = collectUsage(chunks)
@@ -631,10 +592,6 @@ function findLastIndex(items, predicate) {
     if (predicate(items[i])) return i
   }
   return -1
-}
-
-function nonEmptyString(value) {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
 function positiveNumber(value) {
