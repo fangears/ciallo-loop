@@ -84,8 +84,13 @@ var $e=Object.create;var N=Object.defineProperty;var Ne=Object.getOwnPropertyDes
         sectionEnabled: '启用条目',
         deletePrompt: '确认删除此场景？此操作无法撤销。',
         fieldEnabled: '启用',
-        enabledHint: '关闭后该场景不参与选择；全部关闭时跳过优化',
+        switchOn: '开',
+        switchOff: '关',
+        scenarioEnabled: '场景状态',
         singleHint: '「通用」为固定兜底，不可删除。',
+        navigation: '配置导航',
+        scenarioConfig: '场景配置',
+        aiRecords: 'AI 编写记录',
         aiHeading: 'AI 场景修改',
         aiHint: '在任意 DSH 会话输入 @说人话 并描述需求。AI 拟定的草稿会显示在这里；确认前不会生效。',
         draftHeading: '待确认草稿',
@@ -155,8 +160,13 @@ var $e=Object.create;var N=Object.defineProperty;var Ne=Object.getOwnPropertyDes
         sectionEnabled: 'Enable item',
         deletePrompt: 'Delete this scenario? This cannot be undone.',
         fieldEnabled: 'Enabled',
-        enabledHint: 'Disabled scenarios are never selected; with none enabled, optimization is skipped',
+        switchOn: 'On',
+        switchOff: 'Off',
+        scenarioEnabled: 'Scenario status',
         singleHint: 'The built-in generic scenario is the fixed fallback and cannot be deleted.',
+        navigation: 'Configuration navigation',
+        scenarioConfig: 'Scenario configuration',
+        aiRecords: 'AI writing records',
         aiHeading: 'AI scenario changes',
         aiHint: 'Type @说人话 in any DSH session and describe your request. Proposed drafts appear here and are not applied until confirmed.',
         draftHeading: 'Pending drafts',
@@ -429,10 +439,14 @@ function RichTextEditor({ value, onChange, disabled, ariaLabel, t }) {
     }
 
     const styles = {
-      root: { height: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', padding: '22px 28px 12px', maxWidth: 860, margin: '0 auto', width: '100%' },
+      root: { height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', boxSizing: 'border-box', padding: '22px 28px 12px', maxWidth: 1080, margin: '0 auto', width: '100%' },
+      layout: { display: 'flex', flex: 1, minHeight: 0, minWidth: 0, gap: 20, marginTop: 16 },
+      navigation: { display: 'flex', flexDirection: 'column', gap: 4, flex: '0 0 150px' },
+      navButton: (active) => ({ width: '100%', textAlign: 'left', border: 'none', borderRadius: 6, padding: '9px 12px', color: 'inherit', background: active ? 'var(--dsw-alias-bg-secondary, rgba(127,127,127,.12))' : 'transparent', fontWeight: active ? 650 : 400, cursor: 'pointer' }),
+      content: { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' },
       title: { fontSize: 21, fontWeight: 650, letterSpacing: '-0.02em', margin: '0 0 8px' },
       subtitle: { fontSize: 12.5, lineHeight: 1.65, opacity: 0.65, margin: '0', maxWidth: 680, whiteSpace: 'pre-line' },
-      tabs: { display: 'flex', gap: 4, borderBottom: '1px solid var(--dsw-alias-border-primary, rgba(127,127,127,.25))', margin: '14px 0 0' },
+      tabs: { display: 'flex', gap: 4, borderBottom: '1px solid var(--dsw-alias-border-primary, rgba(127,127,127,.25))', margin: 0 },
       tab: (active) => ({
         border: 'none',
         background: 'transparent',
@@ -475,7 +489,9 @@ function RichTextEditor({ value, onChange, disabled, ariaLabel, t }) {
         background: 'var(--dsw-alias-bg-secondary, rgba(127,127,127,.06))',
         color: 'inherit',
       }),
-      toggleRow: { display: 'flex', alignItems: 'center', gap: 8, margin: '2px 0 4px' },
+      scenarioSwitch: (on) => ({ position: 'relative', width: 60, height: 28, padding: 0, border: 'none', borderRadius: 14, background: on ? '#258155' : 'var(--dsw-alias-bg-secondary, rgba(127,127,127,.25))', color: on ? '#fff' : 'inherit', cursor: 'pointer', transition: 'background .2s, color .2s' }),
+      scenarioSwitchThumb: (on) => ({ position: 'absolute', top: 3, left: 3, width: 22, height: 22, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.25)', transform: on ? 'translateX(32px)' : 'translateX(0)', transition: 'transform .2s' }),
+      scenarioSwitchLabel: (on) => ({ position: 'absolute', top: 0, bottom: 0, left: on ? 4 : 27, right: on ? 27 : 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 650 }),
       toggle: (on) => ({
         width: 34,
         height: 19,
@@ -600,34 +616,23 @@ function RichTextEditor({ value, onChange, disabled, ariaLabel, t }) {
         ) : null,
         h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', paddingTop: 8 } },
           h('span', { style: styles.fieldHint }, fixed ? t('fixedHint') : ''),
-          h('div', { style: { display: 'flex', gap: 8, marginLeft: 'auto' } },
+          h('div', { style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginLeft: 'auto' } },
             h('button', { type: 'button', style: { ...styles.button(true), marginRight: 0 }, disabled: !canCopy, onClick: onCopy }, t('share')),
             fixed ? h('button', { type: 'button', style: { ...styles.button(true), marginRight: 0, whiteSpace: 'nowrap' }, disabled: !writable, onClick: resetGeneric }, t('resetGeneric')) : null,
+            h('button', { type: 'button', role: 'switch', 'aria-label': t('scenarioEnabled'), 'aria-checked': scenario.enabled !== false, disabled: !writable, style: styles.scenarioSwitch(scenario.enabled !== false), onClick: () => saveScenario({ enabled: scenario.enabled === false }, false) },
+              h('span', { 'aria-hidden': true, style: styles.scenarioSwitchLabel(scenario.enabled !== false) }, t(scenario.enabled !== false ? 'switchOn' : 'switchOff')),
+              h('span', { 'aria-hidden': true, style: styles.scenarioSwitchThumb(scenario.enabled !== false) }),
+            ),
           ),
         ),
-        h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(150px, auto)', gap: 20, alignItems: 'end' } },
-          h('div', null,
-            fixed ? h('div', { style: { ...styles.fieldLabel, fontSize: 13, fontWeight: 400 } }, `${t('fieldName')}：${scenario.label}`)
-              : h(React.Fragment, null,
-                h('div', { style: styles.fieldLabel }, t('fieldName')),
-                h('input', { style: styles.input, value: scenario.label, 'aria-label': t('fieldName'), onChange: setField('label'), onBlur: commitField('label'), disabled: !writable }),
-              ),
-          ),
-          h('div', { style: { ...styles.toggleRow, minHeight: 32, justifyContent: 'flex-end' } },
-            UI ? h(UI.SwitchRoot, {
-              style: styles.toggle(scenario.enabled), checked: scenario.enabled,
-              'aria-label': t('fieldEnabled'), disabled: !writable,
-              onCheckedChange: (enabled) => saveScenario({ enabled }, false),
-            }, h(UI.SwitchThumb, { style: styles.toggleKnob(scenario.enabled) })) : h('button', {
-              type: 'button', style: styles.toggle(scenario.enabled), role: 'switch',
-              'aria-label': t('fieldEnabled'), 'aria-checked': scenario.enabled, disabled: !writable,
-              onClick: () => saveScenario({ enabled: !scenario.enabled }, false),
-            }, h('span', { style: styles.toggleKnob(scenario.enabled) })),
-            h('span', { style: { fontSize: 12.5, fontWeight: 600 } }, t('fieldEnabled')),
-          ),
+        h('div', null,
+          fixed ? h('div', { style: { ...styles.fieldLabel, fontSize: 13, fontWeight: 400 } }, h('span', { style: { fontSize: styles.fieldLabel.fontSize, fontWeight: styles.fieldLabel.fontWeight } }, `${t('fieldName')}：`), scenario.label)
+            : h(React.Fragment, null,
+              h('div', { style: styles.fieldLabel }, t('fieldName')),
+              h('input', { style: styles.input, value: scenario.label, 'aria-label': t('fieldName'), onChange: setField('label'), onBlur: commitField('label'), disabled: !writable }),
+            ),
         ),
-        !scenario.enabled ? h('p', { style: styles.fieldHint }, t('enabledHint')) : null,
-        fixed ? h('div', { style: { fontSize: 13, lineHeight: 1.55, margin: '11px 0 5px' } }, `${t('fieldMatch')}：${scenario.match}`)
+        fixed ? h('div', { style: { fontSize: 13, lineHeight: 1.55, margin: '11px 0 5px' } }, h('span', { style: { fontSize: styles.fieldLabel.fontSize, fontWeight: styles.fieldLabel.fontWeight } }, `${t('fieldMatch')}：`), scenario.match)
           : h(React.Fragment, null,
             h('div', { style: styles.fieldLabel }, t('fieldMatch')),
             h('div', { style: styles.fieldHint }, t('fieldMatchHint')),
@@ -694,6 +699,7 @@ function RichTextEditor({ value, onChange, disabled, ariaLabel, t }) {
         return value
       }
       const [activeId, setActiveId] = useState(null)
+      const [activePage, setActivePage] = useState('scenarios')
       const [drafts, setDrafts] = useState({})
       const [statuses, setStatuses] = useState({})
       const [toast, setToast] = useState(null)
@@ -848,9 +854,17 @@ function RichTextEditor({ value, onChange, disabled, ariaLabel, t }) {
         toast ? h('div', { role: 'status', style: { position: 'fixed', top: 24, left: '50%', transform: 'translateX(-50%)', zIndex: 10000, padding: '9px 16px', borderRadius: 8, background: 'var(--dsw-alias-bg-primary, #fff)', color: 'var(--dsw-alias-text-primary, #222)', boxShadow: '0 4px 18px rgba(0,0,0,.2)', fontSize: 13 } }, t(toast.text)) : null,
         h('h2', { style: styles.title }, t('title')),
         h('p', { style: styles.subtitle }, t('subtitle')),
-        h('details', { open: proposals.length > 0, style: { marginTop: 12, maxHeight: '40vh', overflowY: 'auto', flexShrink: 0 } },
-          h('summary', { style: { cursor: 'pointer', fontWeight: 650 } }, `${t('aiHeading')} · ${t('draftHeading')} (${proposals.length})`),
+        h('style', null, '@media (max-width: 600px) { .plain-speak-layout { flex-direction: column; gap: 8px !important; } .plain-speak-navigation { flex: 0 0 auto !important; flex-direction: row !important; } .plain-speak-navigation button { width: auto !important; } }'),
+        h('div', { className: 'plain-speak-layout', style: styles.layout },
+          h('nav', { className: 'plain-speak-navigation', style: styles.navigation, 'aria-label': t('navigation') },
+            h('button', { type: 'button', style: styles.navButton(activePage === 'scenarios'), 'aria-current': activePage === 'scenarios' ? 'page' : undefined, onClick: () => setActivePage('scenarios') }, t('scenarioConfig')),
+            h('button', { type: 'button', style: styles.navButton(activePage === 'records'), 'aria-current': activePage === 'records' ? 'page' : undefined, onClick: () => setActivePage('records') }, `${t('aiRecords')} (${proposals.length})`),
+          ),
+          h('div', { style: styles.content },
+          h('section', { hidden: activePage !== 'records', style: { ...styles.scroller, paddingTop: 7, display: activePage === 'records' ? 'block' : 'none' } },
+          h('h3', { style: { fontSize: 15, margin: '0 0 12px' } }, `${t('aiHeading')} · ${t('draftHeading')} (${proposals.length})`),
           h('p', { style: styles.fieldHint }, t('aiHint')),
+          snapshot.writable ? null : h('p', { style: styles.error }, t('readOnly')),
           !sessionId ? h('p', { style: styles.error }, t('noSession')) : null,
           invalidProposals ? h('p', { role: 'alert', style: styles.error }, t('draftFailed')) : null,
           actionError ? h('p', { role: 'alert', style: styles.error }, `${t('draftFailed')}: ${actionError}`) : null,
@@ -862,6 +876,7 @@ function RichTextEditor({ value, onChange, disabled, ariaLabel, t }) {
               h('div', { style: { flex: 1, minWidth: 220 } }, h('b', null, t('draftAfter')), h('pre', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12 } }, proposal.scenario ? JSON.stringify(proposal.scenario, null, 2) : '—'))),
             h('button', { type: 'button', disabled: busy || !snapshot.writable || !sessionId, style: styles.button(true), onClick: () => void resolveProposal(proposal, 'accept') }, t('draftConfirm')),
             h('button', { type: 'button', disabled: busy || !snapshot.writable || !sessionId, style: styles.button(false), onClick: () => void resolveProposal(proposal, 'reject') }, t('draftReject'))))),
+        h('div', { hidden: activePage !== 'scenarios', style: { ...styles.content, display: activePage === 'scenarios' ? 'flex' : 'none' } },
         manualShare ? h('div', null, h('p', { style: styles.fieldHint }, t('shareManual')), h('textarea', { readOnly: true, style: styles.textarea(120), value: manualShare, onFocus: (event) => event.target.select() })) : null,
         snapshot.writable ? null : h('p', { style: styles.error }, t('readOnly')),
         Object.values(statuses).some((status) => status?.kind === 'error' || status?.text === 'incomplete')
@@ -888,6 +903,9 @@ function RichTextEditor({ value, onChange, disabled, ariaLabel, t }) {
           onRetry: () => { const draft = draftsRef.current[active.id]; if (draft) enqueue(draft.scenario, draft.retryRemove || draft.removed) },
 
         }) : h('p', { style: styles.hint }, t('emptyHint'))),
+        ),
+        ),
+        ),
       )
     }
 
