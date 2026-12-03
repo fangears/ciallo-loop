@@ -90,6 +90,25 @@ test('scenario tools validate and preserve section enabled flags', async () => {
   assert.equal((await save.execute({ scenarios: [{ ...initial, sections: [{ title: '错', content: '错', enabled: 'false' }] }] })).ok, false)
 })
 
+test('skipped optimization ignores a legacy fixed suffix', async () => {
+  let adapter
+  const ctx = {
+    llm: {
+      registerAdapter(_routes, value) { adapter = value },
+      async *stream() {
+        yield { type: 'block-start', index: 0, blockType: 'text' }
+        yield { type: 'block-end', index: 0, block: { type: 'text', text: '原始回复' } }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    },
+    tools: { register() {} }, settings: { mutate() { throw new Error('unexpected seed') } }, logger: { info() {}, warn() {} },
+  }
+  apply(ctx, { optimize: false, suffix: '\nCiallo～(∠・ω< )', scenarios: [legacy] })
+  const chunks = []
+  for await (const chunk of adapter.stream({ model: 'test', messages: [] })) chunks.push(chunk)
+  assert.equal(chunks.find((chunk) => chunk.type === 'block-end').block.text, '原始回复')
+})
+
 test('critique and rewrite prompts omit disabled section content', async () => {
   let adapter
   const calls = []
@@ -103,11 +122,13 @@ test('critique and rewrite prompts omit disabled section content', async () => {
     llm: { registerAdapter(_routes, value) { adapter = value }, async *stream(options) { calls.push(options); yield* textChunks(responses[calls.length - 1]) } },
     tools: { register() {} }, settings: { mutate() { throw new Error('unexpected seed') } }, logger: { info() {}, warn() {} },
   }
-  apply(ctx, { minChars: 1, scenarios: [{ id: 'generic', label: '通用', match: '日常', sections: [
+  apply(ctx, { minChars: 1, suffix: '\nCiallo～(∠・ω< )', scenarios: [{ id: 'generic', label: '通用', match: '日常', sections: [
     { title: '保留标题', content: '保留内容' },
     { title: '关闭标题', content: '关闭秘密内容', enabled: false },
   ] }] })
-  for await (const _chunk of adapter.stream({ model: 'test', messages: [] })) { /* consume */ }
+  const chunks = []
+  for await (const chunk of adapter.stream({ model: 'test', messages: [] })) chunks.push(chunk)
+  assert.equal(chunks.find((chunk) => chunk.type === 'block-end').block.text, responses[3])
   assert.equal(calls.length, 4)
   for (const call of calls.slice(2)) {
     assert.match(call.system, /保留标题.*保留内容/)

@@ -22,6 +22,7 @@ export function savedSections(drafts) {
 }
 
 export function mergeScenarioChanges(stored, incoming, mode) {
+  if (mode === 'replace') return { ...incoming }
   const changes = { ...incoming }
   if (mode === 'fields') {
     delete changes.sections

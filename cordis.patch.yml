@@ -4,4 +4,3 @@
       config:
         provider: ciallo-zai
         innerProvider: zai-coding-cn
-        suffix: "\n\nCiallo～(∠・ω< )"

@@ -22,8 +22,8 @@ The built-in default contains only `generic` (通用), a fallback for all tasks.
 
 - Each optimized final output adds up to three auxiliary model calls on the inner route (classify + critique + optional revise); the aggregate token usage is reported on the emitted stream.
 - The full response is buffered before re-emission, so the first visible token arrives after the loop completes.
-- Every auxiliary failure, abort (user stop), or parse miss degrades to the plain draft plus suffix — the main conversation never breaks.
-- A replay envelope is dropped on modified outputs because the block content changes; the suffix itself is not counted in token usage.
+- Every auxiliary failure, abort (user stop), or parse miss degrades to the plain draft — the main conversation never breaks.
+- A replay envelope is dropped on modified outputs because the block content changes.
 
 ## Managing scenarios
 

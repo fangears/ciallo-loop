@@ -44,6 +44,15 @@ test('switching an item preserves uncommitted text and its enabled state', () =>
   assert.equal(blank[0].enabled, false)
 })
 
+test('restoring a scenario replaces old rules and unknown fields with the template', () => {
+  const stored = { id: 'generic', label: '旧名称', match: '旧描述', enabled: false, extra: '旧配置', sections: [{ title: '自定义', content: '不保留' }] }
+  const template = { id: 'generic', label: '通用', match: '兜底', enabled: true, sections: GENERIC_SECTIONS.map((item) => ({ ...item })) }
+  const result = mergeScenarioChanges(stored, template, 'replace')
+  assert.deepEqual(result, template)
+  assert.equal(Object.hasOwn(result, 'extra'), false)
+  assert.notStrictEqual(result, template)
+})
+
 test('changing scenario settings preserves latest stored sections', () => {
   const remote = { id: 'generic', enabled: true, sections: [{ title: '更新', content: '远端' }] }
   const stale = { ...remote, enabled: false, sections: [{ title: '旧', content: '旧' }] }

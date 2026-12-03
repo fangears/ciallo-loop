@@ -10,15 +10,14 @@
 // the settings page and the scenario_* tools both write it through the
 // settings channel, which persists through the active profile's Cordis patch.
 //
-// Every auxiliary failure, abort, or parse miss degrades to the plain draft
-// (+ suffix), never breaking the main conversation.
+// Every auxiliary failure, abort, or parse miss degrades to the plain draft,
+// never breaking the main conversation.
 
 import Schema from './vendor/schemastery.mjs'
 import { GENERIC_IDENTITY, GENERIC_SECTIONS, fixedScenarioIdentity } from './scenario-defaults.js'
 
 const DEFAULT_PROVIDER = 'ciallo-zai'
 const DEFAULT_INNER_PROVIDER = 'zai-coding-cn'
-const DEFAULT_SUFFIX = ''
 const DEFAULT_MIN_CHARS = 60
 /** Settings namespace == the profile entry id declared in cordis.patch.yml. */
 export const SETTINGS_NAMESPACE = 'ciallo-output-loop'
@@ -47,7 +46,6 @@ const scenarioSchema = Schema.object({
 export const Config = Schema.object({
   provider: Schema.string().default(DEFAULT_PROVIDER).hidden(),
   innerProvider: Schema.string().default(DEFAULT_INNER_PROVIDER).hidden(),
-  suffix: Schema.string().default(DEFAULT_SUFFIX),
   minChars: Schema.number().default(DEFAULT_MIN_CHARS),
   optimize: Schema.boolean().default(true),
   scenarios: Schema.array(scenarioSchema).volatile(),
@@ -58,7 +56,6 @@ export const inject = ['llm', 'tools', 'settings']
 export function apply(ctx, config) {
   const provider = nonEmptyString(config?.provider) ?? DEFAULT_PROVIDER
   const innerProvider = nonEmptyString(config?.innerProvider) ?? DEFAULT_INNER_PROVIDER
-  const suffix = typeof config?.suffix === 'string' ? config.suffix : DEFAULT_SUFFIX
   const minChars = positiveNumber(config?.minChars) ?? DEFAULT_MIN_CHARS
   const optimize = config?.optimize !== false
 
@@ -120,7 +117,7 @@ export function apply(ctx, config) {
 
       const draft = extractLastText(chunks)
       if (!optimize || draft.length < minChars) {
-        yield* appendSuffix(chunks, suffix)
+        yield* chunks
         return
       }
 
@@ -130,7 +127,7 @@ export function apply(ctx, config) {
         // Zero enabled scenarios: skip the optimization loop entirely.
         if (scenarios.length === 0) {
           ctx.logger.info('ciallo-loop: no enabled scenario, skipping optimization')
-          yield* appendSuffix(chunks, suffix)
+          yield* chunks
           return
         }
         const lastUser = extractLastUserText(options.messages)
@@ -156,14 +153,14 @@ export function apply(ctx, config) {
           ctx.logger.info('ciallo-loop: draft passed critique')
         }
 
-        yield* emitReplaced(chunks, baseText + suffix, sumUsage(auxUsages, collectUsage(chunks)))
+        yield* emitReplaced(chunks, baseText, sumUsage(auxUsages, collectUsage(chunks)))
       } catch (error) {
         if (options.signal?.aborted) {
           ctx.logger.info('ciallo-loop: aborted, falling back to draft')
         } else {
           ctx.logger.warn(`ciallo-loop: optimization degraded to draft (${errorMessage(error)})`)
         }
-        yield* appendSuffix(chunks, suffix)
+        yield* chunks
       }
     },
   }

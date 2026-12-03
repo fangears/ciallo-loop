@@ -35,6 +35,8 @@ window.__ModuleLoader__.load({
         saving: '正在自动保存…',
         incomplete: '请填写场景名称后自动保存；离开页面前未保存的内容会丢失',
         retry: '重试保存',
+        resetGeneric: '恢复默认',
+        confirmResetGeneric: '恢复通用场景的默认模板并启用该场景？当前通用场景的条目及未保存内容将被替换，其他场景不受影响。',
         delete: '删除场景',
         saved: '已保存并生效',
         savedIncomplete: '已保存；未填完整的条目暂不参与优化',
@@ -84,6 +86,8 @@ window.__ModuleLoader__.load({
         saving: 'Saving automatically…',
         incomplete: 'Enter a scenario name to save automatically; unsaved edits are lost when leaving this page',
         retry: 'Retry saving',
+        resetGeneric: 'Restore defaults',
+        confirmResetGeneric: 'Restore and enable the generic scenario defaults? Its items and unsaved edits will be replaced; other scenarios will not be affected.',
         delete: 'Delete scenario',
         saved: 'Saved and applied',
         savedIncomplete: 'Saved; incomplete items are not used yet',
@@ -308,6 +312,15 @@ window.__ModuleLoader__.load({
         updateDrafts(toggleSectionDraft(sectionsRef.current, key, enabled))
         if (item?.saved) saveScenario()
       }
+      const resetGeneric = () => {
+        if (!window.confirm(t('confirmResetGeneric'))) return
+        const defaults = BUILTIN_SCENARIOS.find((item) => item.id === 'generic')
+        const next = createSectionDrafts(defaults.sections).map((item) => ({ ...item, key: ++nextKey.current }))
+        updateDrafts(next)
+        setEditors({})
+        setEnteringKey(null)
+        onChange({ ...defaults, sections: savedSections(next) }, false, 'replace')
+      }
       const deleteSection = (key) => {
         const item = sectionsRef.current.find((entry) => entry.key === key)
         updateDrafts(sectionsRef.current.filter((entry) => entry.key !== key))
@@ -329,6 +342,7 @@ window.__ModuleLoader__.load({
               ),
           ),
           h('div', { style: { ...styles.toggleRow, minHeight: 32, justifyContent: 'flex-end' } },
+            fixed ? h('button', { type: 'button', style: { ...styles.button(true), whiteSpace: 'nowrap' }, disabled: !writable, onClick: resetGeneric }, t('resetGeneric')) : null,
             UI ? h(UI.SwitchRoot, {
               style: styles.toggle(scenario.enabled), checked: scenario.enabled,
               'aria-label': t('fieldEnabled'), disabled: !writable,
@@ -451,10 +465,13 @@ window.__ModuleLoader__.load({
           } catch (error) {
             failure = { kind: 'error', text: 'saveTransportFailed', detail: String(error?.message || error).slice(0, 200) }
           }
-          if (!ok && job.mode === 'sections' && pending.current.has(id)) pending.current.get(id).mode = 'sections'
+          if (!ok && job.mode !== 'fields' && pending.current.has(id)) {
+            const pendingJob = pending.current.get(id)
+            if (job.mode === 'replace' || pendingJob.mode !== 'replace') pendingJob.mode = job.mode
+          }
           if (!ok && !pending.current.has(id) && draftsRef.current[id]) {
             const draft = draftsRef.current[id]
-            setDraft(id, { ...draft, failedMode: job.mode === 'sections' ? 'sections' : draft.failedMode, retryRemove: job.remove || draft.retryRemove })
+            setDraft(id, { ...draft, failedMode: job.mode === 'replace' || draft.failedMode === 'replace' ? 'replace' : job.mode === 'sections' ? 'sections' : draft.failedMode, retryRemove: job.remove || draft.retryRemove })
             setStatus(id, failure)
           }
           if (!pending.current.has(id) && draftsRef.current[id]?.version === job.version) {
@@ -483,13 +500,16 @@ window.__ModuleLoader__.load({
         const version = ++sequence.current
         setDraft(id, { scenario, version, removed: remove, deferred: defer, failedMode: previous?.failedMode })
         if (defer) return
-        if (previous?.failedMode === 'sections') mode = 'sections'
+        if (previous?.failedMode === 'replace') mode = 'replace'
+        else if (previous?.failedMode === 'sections' && mode === 'fields') mode = 'sections'
         if (!remove && !valid(scenario)) {
           pending.current.delete(id)
           setStatus(id, { kind: 'info', text: 'incomplete' })
           return
         }
-        if (pending.current.get(id)?.mode === 'sections') mode = 'sections'
+        const pendingMode = pending.current.get(id)?.mode
+        if (pendingMode === 'replace') mode = 'replace'
+        else if (pendingMode === 'sections' && mode === 'fields') mode = 'sections'
         pending.current.set(id, { scenario, version, remove, mode })
         setStatus(id, { kind: 'info', text: 'saving' })
         void drain()
