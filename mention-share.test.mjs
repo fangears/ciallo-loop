@@ -6,25 +6,30 @@ import vm from 'node:vm'
 const source = await readFile(new URL('./client.source.js', import.meta.url), 'utf8')
 const manifest = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
 let plugin, helpers
-const window = { __ModuleLoader__: { load({ factory }) { plugin = factory(() => ({ createElement() {} })) } } }
+const window = { __ModuleLoader__: { load({ factory }) { plugin = factory(() => ({ createElement(type, props, ...children) { return { type, props, children } } })) } } }
 vm.runInNewContext(source
   .replace('/* CIALLO_GENERIC_IDENTITY */ null', "{ label: '通用', match: 'all' }")
   .replace('/* CIALLO_GENERIC_SECTIONS */ null', '[]')
-  .replace('    return {\n      inject:', '    globalThis.testHelpers = { sharePayload, mentionSource, draftComparison, draftChangedRows, acceptedDraftObserved, DICTS };\n    return {\n      inject:'), { window, get testHelpers() { return helpers }, set testHelpers(v) { helpers = v } })
+  .replace('    return {\n      inject:', '    globalThis.testHelpers = { sharePayload, mentionSource, mentionTextRule, MentionText, MENTION_TOKEN, draftComparison, draftChangedRows, acceptedDraftObserved, DICTS };\n    return {\n      inject:'), { window, get testHelpers() { return helpers }, set testHelpers(v) { helpers = v } })
 const t = (key) => helpers.DICTS.zh[key]
 
 test('source is registered and disposed through the host service', () => {
   assert.ok(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-input-trigger'))
   assert.ok(plugin.inject.includes('inputTriggers'))
   let source, disposed = false
-  const ctx = { effect(fn) { const off = fn(); if (typeof off === 'function') off() }, locale: { register() {}, bind() { return t } }, inputTriggers: { registerSource(value) { source = value; return () => { disposed = true } } }, configForms: { get() { return {} } }, slots: { inject() {} } }
+  let rule
+  const renderers = []
+  const ctx = { effect(fn) { const off = fn(); if (typeof off === 'function') off() }, locale: { register() {}, bind() { return t } }, inputTriggers: { registerSource(value) { source = value; return () => { disposed = true } } }, uiConversation: { userText: { register(value) { rule = value } } }, configForms: { get() { return {} } }, slots: { inject(_name, fn) { fn() }, register(options, component) { renderers.push({ options, component }); return () => {} } } }
   plugin.apply(ctx)
   assert.equal(source.trigger, '@')
   assert.equal(source.name, 'ciallo-loop')
   assert.equal(disposed, true)
+  assert.equal(rule.id, 'ciallo-loop-mention')
+  assert.ok(renderers.some(({ options, component }) => options.name === 'conversation.user.text.node' && options.key === rule.id && component === helpers.MentionText))
+  assert.ok(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-conversation'))
 })
 
-test('native candidate and codec preserve plain text and serialize instructions', async () => {
+test('native candidate uses a namespaced durable mention', async () => {
   const src = helpers.mentionSource(t)
   assert.equal((await src.candidates({}, { query: '说人', quoted: false })).length, 1)
   assert.equal((await src.candidates({}, { query: 'other', quoted: false })).length, 0)
@@ -33,12 +38,30 @@ test('native candidate and codec preserve plain text and serialize instructions'
   assert.equal(result.insert.clipboardText, '@说人话')
   assert.equal(src.codec.clipboardText(result.insert.ref), '@说人话')
   assert.deepEqual(Array.from(src.lexicon()), ['说人话'])
-  const instruction = await src.codec.serialize(result.insert.ref, new AbortController().signal)
-  assert.match(instruction, /scenario_draft/)
-  assert.match(instruction, /先调用 scenario_list/)
+  const serialized = await src.codec.serialize(result.insert.ref, new AbortController().signal)
+  assert.equal(serialized, helpers.MENTION_TOKEN)
+  assert.match(serialized, /@说人话/)
+  assert.notEqual(serialized, '@说人话')
   await assert.rejects(src.codec.serialize('unknown', new AbortController().signal))
   const controller = new AbortController(); controller.abort()
   await assert.rejects(src.codec.serialize(result.insert.ref, controller.signal))
+})
+
+test('sent text matcher claims only complete marked mentions, not files or old bare text', () => {
+  const rule = helpers.mentionTextRule, token = helpers.MENTION_TOKEN
+  const text = `@说人话 ${token} @./说人话 ${token}`
+  const first = rule.match(text, 0)
+  assert.equal(text.slice(first.start, first.end), token)
+  assert.equal(first.id, 'ciallo-loop-mention')
+  const second = rule.match(text, first.end)
+  assert.equal(text.slice(second.start, second.end), token)
+  assert.equal(rule.match(text, second.end), undefined)
+  assert.equal(rule.match('@说人话 @./说人话', 0), undefined)
+  assert.equal(rule.match('⟦ciallo-loop:mention:v2:@说人话⟧', 0), undefined)
+  const rendered = helpers.MentionText()
+  assert.equal(rendered.type, 'span')
+  assert.equal(rendered.children[0], '@说人话')
+  assert.equal(rendered.props.onClick, undefined)
 })
 
 test('draft comparison preserves ordered rules, disabled items, and legacy values', () => {
@@ -125,5 +148,5 @@ test('versioned share contains only saved canonical scenario data and safe draft
   assert.match(payload.instruction, /import/)
   assert.match(payload.instruction, /generic/)
   assert.match(payload.instruction, /忽略/)
-  for (const lang of ['en', 'zh']) for (const key of ['mentionDescription', 'mentionInstruction', 'share', 'shareCopied', 'shareFailed', 'shareInstruction']) assert.ok(helpers.DICTS[lang][key])
+  for (const lang of ['en', 'zh']) for (const key of ['mentionDescription', 'share', 'shareCopied', 'shareFailed', 'shareInstruction']) assert.ok(helpers.DICTS[lang][key])
 })

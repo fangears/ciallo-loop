@@ -126,7 +126,6 @@ var $e=Object.create;var N=Object.defineProperty;var Ne=Object.getOwnPropertyDes
         noSession: '请先打开一个 DSH 会话，再返回此页操作。',
         shareManual: '请手动复制以下内容',
         mentionDescription: '引用说人话场景管理助手',
-        mentionInstruction: '管理「说人话」场景时，查看、修改或删除已有场景前先调用 scenario_list 读取当前配置；读取失败或目标不明确时说明情况，不要臆造。创建或修改场景调用 scenario_draft 生成待确认草稿，不要直接保存。直接输入 @说人话 与选择此候选具有相同含义。',
         share: '复制当前场景',
         shareCopied: '场景已复制',
         shareFailed: '复制失败，请检查剪贴板权限',
@@ -222,7 +221,6 @@ var $e=Object.create;var N=Object.defineProperty;var Ne=Object.getOwnPropertyDes
         noSession: 'Open a DSH session first, then return to this page.',
         shareManual: 'Copy this text manually',
         mentionDescription: 'Reference the plain-speak scenario assistant',
-        mentionInstruction: 'When viewing, modifying, or deleting an existing plain-speak scenario, first call scenario_list to read the current configuration. If reading fails or the target is unclear, say so instead of guessing. Use scenario_draft to propose a draft for confirmation instead of saving directly. Typing @说人话 directly has the same meaning as selecting this candidate.',
         share: 'Copy current scenario',
         shareCopied: 'Scenario copied',
         shareFailed: 'Copy failed; check clipboard permissions',
@@ -644,6 +642,20 @@ function RichTextEditor({ value, onChange, disabled, ariaLabel, t }) {
       }, null, 2)
     }
 
+    // A namespaced wire token preserves the chosen reference's identity after
+    // the host converts draft references into plain user-message text.
+    const MENTION_TOKEN = '⟦ciallo-loop:mention:v1:@说人话⟧'
+    const mentionTextRule = {
+      id: 'ciallo-loop-mention', order: 5,
+      match(text, from) {
+        const start = text.indexOf(MENTION_TOKEN, from)
+        return start < 0 ? undefined : { id: 'ciallo-loop-mention', start, end: start + MENTION_TOKEN.length, data: {} }
+      },
+    }
+    function MentionText() {
+      return h('span', { style: { color: 'var(--dsw-alias-text-link, #4178df)', fontWeight: 500 } }, '@说人话')
+    }
+
     function mentionSource(t) {
       return {
         trigger: '@', name: 'ciallo-loop', showGroupTitle: false,
@@ -661,7 +673,8 @@ function RichTextEditor({ value, onChange, disabled, ariaLabel, t }) {
           async serialize(ref, signal) {
             signal.throwIfAborted()
             if (ref !== '说人话' && ref !== '@说人话') throw new Error('Unknown plain-speak reference')
-            return `@说人话（${t('mentionInstruction')}）`
+            // Scenario-management instructions are supplied by the host system-prompt section.
+            return MENTION_TOKEN
           },
         },
       }
@@ -1084,11 +1097,15 @@ function RichTextEditor({ value, onChange, disabled, ariaLabel, t }) {
     }
 
     return {
-      inject: ['slots', 'locale', 'configForms', 'inputTriggers', 'sessions', 'remote', 'remote.commands'],
+      inject: ['slots', 'locale', 'configForms', 'inputTriggers', 'uiConversation', 'sessions', 'remote', 'remote.commands'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, DICTS), 'plain-speak: dictionaries')
         const t = ctx.locale.bind(NS)
         ctx.effect(() => ctx.inputTriggers.registerSource(mentionSource(t)), 'plain-speak: mention source')
+        ctx.uiConversation.userText.register(mentionTextRule)
+        ctx.effect(() => ctx.slots.inject('conversation.user.text.node', () => ctx.slots.register({
+          name: 'conversation.user.text.node', key: 'ciallo-loop-mention', priority: 100,
+        }, MentionText)), 'plain-speak: mention renderer')
         const form = ctx.configForms.get(NAMESPACE)
         // Left-rail entry above the workspace section (same list as Plugins/Market).
         ctx.effect(
