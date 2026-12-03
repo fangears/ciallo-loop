@@ -94,7 +94,7 @@ test('critique and rewrite prompts omit disabled section content', async () => {
     llm: { stream(options) { calls.push(options); return listener(options, () => plainStream(responses[calls.length])) } },
     tools: { register() {} }, settings: { mutate() { throw new Error('unexpected seed') } }, logger: { info() {}, warn() {} },
   }
-  apply(ctx, { minChars: 1, suffix: '\nCiallo～(∠・ω< )', scenarios: [{ id: 'generic', label: '通用', match: '日常', sections: [
+  apply(ctx, { minChars: 1, diagnostics: false, suffix: '\nCiallo～(∠・ω< )', scenarios: [{ id: 'generic', label: '通用', match: '日常', sections: [
     { title: '保留标题', content: '保留内容' },
     { title: '关闭标题', content: '关闭秘密内容', enabled: false },
   ] }] })
@@ -103,7 +103,7 @@ test('critique and rewrite prompts omit disabled section content', async () => {
   assert.equal(chunks.find((chunk) => chunk.type === 'block-end').block.text, responses[3])
   assert.equal(calls.length, 3)
   assert.ok(calls.every((call) => call.provider === 'test-provider' && call.model === 'test'))
-  assert.match(calls[2].system, /以现有内容为基础，在不修改立场、意图、事情、任务状态等信息的前提下完成场景要求的优化/)
+  assert.match(calls[2].system, /不得改变原回复的事实、立场、确定性、引用或任务完成状态/)
   for (const call of calls.slice(1)) {
     assert.match(call.system, /保留标题.*保留内容/)
     assert.doesNotMatch(call.system, /关闭标题|关闭秘密内容/)

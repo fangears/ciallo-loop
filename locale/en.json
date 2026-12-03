@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Plain-speak output loop",
-    "description": "Reviews final answers against local scenarios and rewrites when needed. Mention @说人话 in a DSH session to propose a scenario, then review and confirm it on the plugin page; scenarios can also be copied and shared. Scenarios are stored in the active local profile. Content is sent to the current model provider and each optimization adds up to three model calls. Failures preserve the draft; disabling the plugin stops processing new answers.",
+    "description": "Reviews final answers against local scenarios and rewrites when needed. Mention @说人话 in a DSH session to propose a scenario, then review and confirm it on the plugin page; scenarios can also be copied and shared. Scenarios are stored in the active local profile. Original text, image references and conversation context are sent to the current model provider; each optimization adds up to three model calls. Local diagnostics record drafts, revisions and stage results by default (disable with diagnostics; logs may contain private content). Failures or oversized context preserve the draft. Disabling the plugin stops new processing but does not delete existing logs.",
     "detail": "docs/DETAIL.md"
   }
 }

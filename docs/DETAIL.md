@@ -12,7 +12,9 @@ For a turn's **final text output** (terminal `stop` finish, no tool calls) the l
 2. **Critique** — judges the draft against the scenario's optimization criteria, format contract, and progressive-disclosure rules, returning `{"pass":bool,"issues":[...]}`. A passing draft skips step 3.
 3. **Revise** — rewrites the draft with the issue list while preserving its language and all facts (commands, code, numbers). A deterministic guard rejects an unusable rewrite.
 
-The optimized text replaces the last text block in the stream, so the durable assistant message and later derived history contain only the optimized output. Tool-call steps, error and aborted streams, and drafts shorter than `minChars` (default 60) skip the loop; short outputs pass through unchanged.
+The optimized text replaces the last text block in the stream, so the durable assistant message and later derived history contain only the optimized output. A separate local diagnostic journal retains the original text and stage results. Tool-call steps, error and aborted streams, and drafts shorter than `minChars` (default 60) skip the loop; short outputs pass through unchanged.
+
+All three auxiliary stages receive the available conversational context and original image/file references in order, including earlier images referenced by a follow-up. Human requests are identified by `source.kind=user`, not merely their user role; runtime, time and skill reminders are excluded. Context is not silently truncated: more than 64 Ki characters of conversational data or eight images, a missing human request or unsupported input skips optimization.
 
 ## Scenarios
 
@@ -23,7 +25,10 @@ The built-in default contains only `generic` (通用), a fallback for all tasks.
 - Each optimized final output adds up to three auxiliary model calls on the same model (classify + critique + optional revise); the aggregate token usage is reported on the emitted stream.
 - The full response is buffered before re-emission, so the first visible token arrives after the loop completes.
 - Every auxiliary failure, abort (user stop), or parse miss degrades to the plain draft — the main conversation never breaks.
-- A replay envelope is dropped on modified outputs because the block content changes.
+- A replay envelope is dropped only on modified outputs because the block content changes. Passing, skipped or failed revisions retain the original blocks and replay envelope.
+- Auxiliary calls must finish with `stop`, no tool calls and valid non-empty output; truncated or malformed responses are never published as revisions.
+- Diagnostics are enabled by default (`diagnostics: false` disables them). On macOS, journals live under `~/Library/Application Support/deepseek-harness/plugins-data/ciallo-loop/traces/`, not in the source or profile. Each session gets a SHA-256-named JSONL journal with run IDs, an original-first `start`, auxiliary requests/results and a `complete` outcome. A start without completion is unfinished. Each journal is limited to 5 MiB plus one rotation backup; sessions are not automatically deleted.
+- Journals may contain private requests, tool results and reply text. They exclude host system prompts, raw image bytes, configuration credentials, reasoning, replay state and raw transport errors; common Bearer/sk- secrets, explicit password/token assignments and inline images are redacted on a best-effort basis and marked `redacted`. This cannot detect every secret: inspect logs before sharing, or disable diagnostics. Directory/file permissions are 0700/0600. If an enabled journal cannot be written, the original reply is retained rather than publishing an untraceable revision. Disabling the plugin does not delete existing journals.
 
 ## Managing scenarios
 
