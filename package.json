@@ -1,7 +1,8 @@
 {
   "name": "@local/ciallo-loop",
   "version": "2.0.0",
-  "private": true,
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/fangears/ciallo-loop.git" },
   "type": "module",
   "description": "Active as soon as it is enabled: runs a scenario-based optimization loop on each turn's final text output of every model, with agent-facing scenario management tools.",
   "exports": {
@@ -12,6 +13,7 @@
   },
   "files": [
     "index.js",
+    "vendor",
     "scenario-defaults.js",
     "section-drafts.js",
     "rich-editor.source.js",

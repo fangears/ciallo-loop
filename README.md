@@ -1,3 +1,16 @@
-# Ciallo output loop
+# 说人话 · Ciallo output loop
 
-A local DeepSeek Harness plugin. Active as soon as it is enabled, it optimizes final answers of every model using configurable scenarios. See `docs/DETAIL.md`.
+DeepSeek Harness 插件：启用后按自定义场景评审会话的最终文本回复，必要时使用当前模型改写，无需切换模型。侧边栏“说人话”可管理场景。
+
+## 使用与限制
+
+- 默认跳过少于 60 字符的回复，以及未以 stop 结束的模型调用。
+- 每次优化额外调用当前模型两次，必要时调用第三次；可能增加延迟和费用。原回复及相关上下文片段会发送至当前模型服务商。
+- 优化前会缓冲输出；辅助调用失败时保留原回复。改写不能保证事实准确，请自行核对重要内容。
+- 首次使用前请先按信任程度检查模型服务商及插件代码；停用插件后不再处理新请求。
+
+## 安装
+
+本项目采用 Git 固定提交分发。通过 DSH 的插件市场选择可信索引中的“说人话”并确认安装来源；也可在插件安装界面使用市场所列固定提交地址。项目尚未发布 npm 包。
+
+更多实现细节见 [插件说明](docs/DETAIL.md)。本项目采用 [MIT 许可证](LICENSE)，第三方组件许可见 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)。
