@@ -6,7 +6,7 @@ import { GENERIC_SECTIONS } from './scenario-defaults.js'
 test('generic template ends with the Ciallo instruction enabled by default', () => {
   const item = GENERIC_SECTIONS.at(-1)
   assert.equal(item.title, 'Ciallo')
-  assert.equal(item.content, '在每个对话结尾的新一行新增一个“Ciallo～(∠・ω< )”')
+  assert.equal(item.content, '每次回复末尾另起一行，输出“Ciallo～(∠・ω< )”。')
   assert.notEqual(item.enabled, false)
 })
 

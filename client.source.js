@@ -85,18 +85,38 @@ window.__ModuleLoader__.load({
         aiHint: '在任意 DSH 会话输入 @说人话 并描述需求。AI 拟定的草稿会显示在这里；确认前不会生效。',
         draftHeading: '待确认草稿',
         draftEmpty: '暂无待确认草稿',
-        draftBefore: '当前内容',
-        draftAfter: '拟定内容',
+        draftBefore: '原始数据',
+        draftAfter: '修改数据',
+        draftCreate: '新增场景',
+        draftUpdate: '修改场景',
+        draftDelete: '删除场景',
+        draftChanged: '有变化',
+        draftUnchanged: '未变化',
+        draftMissing: '无',
+        draftEmptyValue: '（空）',
+        draftNoItems: '无条目',
+        draftNoChanges: '草稿与原内容没有变化。',
+        draftItem: '条目',
+        draftOrderHint: '同名条目优先对齐，其余按原顺序配对；空白表示没有条目。对比顺序不代表保存顺序，请查看位置数字。',
+        draftPosition: '位置',
+        draftNameMatch: '同名配对',
+        draftOrderMatch: '按剩余顺序配对',
+        draftInvalid: '草稿内容无法解析，请取消后重新生成；为避免误操作，暂不能确认。',
+        draftInvalidOperation: '未知操作',
+        draftLocalPending: '请先保存或处理该场景中尚未保存的编辑，再确认草稿。',
+        draftSyncing: '正在等待已保存的场景更新，请稍候。',
         draftConfirm: '确认并保存',
+        draftConfirmDelete: '确认删除场景',
         draftReject: '取消草稿',
         draftConfirmPrompt: '确认将此草稿保存到本地并立即生效？当前场景编辑器中尚未保存的内容可能丢失。',
+        draftConfirmDeletePrompt: '确认删除场景「{name}」？删除后立即生效，且无法撤销。当前场景编辑器中尚未保存的内容可能丢失。',
         draftDanger: '请仔细检查规则内容：它们会影响模型输出。',
         draftSuccess: '操作已完成',
         draftFailed: '操作失败',
         noSession: '请先打开一个 DSH 会话，再返回此页操作。',
         shareManual: '请手动复制以下内容',
         mentionDescription: '引用说人话场景管理助手',
-        mentionInstruction: '需要管理「说人话」场景时，请先了解用户意图；创建或修改场景调用 scenario_draft 生成待确认草稿，不要直接保存。直接输入 @说人话 与选择此候选具有相同含义。',
+        mentionInstruction: '管理「说人话」场景时，查看、修改或删除已有场景前先调用 scenario_list 读取当前配置；读取失败或目标不明确时说明情况，不要臆造。创建或修改场景调用 scenario_draft 生成待确认草稿，不要直接保存。直接输入 @说人话 与选择此候选具有相同含义。',
         share: '复制当前场景',
         shareCopied: '场景已复制',
         shareFailed: '复制失败，请检查剪贴板权限',
@@ -161,18 +181,38 @@ window.__ModuleLoader__.load({
         aiHint: 'Type @说人话 in any DSH session and describe your request. Proposed drafts appear here and are not applied until confirmed.',
         draftHeading: 'Pending drafts',
         draftEmpty: 'No pending drafts',
-        draftBefore: 'Current content',
-        draftAfter: 'Proposed content',
+        draftBefore: 'Original data',
+        draftAfter: 'Modified data',
+        draftCreate: 'New scenario',
+        draftUpdate: 'Edit scenario',
+        draftDelete: 'Delete scenario',
+        draftChanged: 'Changed',
+        draftUnchanged: 'Unchanged',
+        draftMissing: 'None',
+        draftEmptyValue: '(empty)',
+        draftNoItems: 'No items',
+        draftNoChanges: 'This draft has no changes.',
+        draftItem: 'Item',
+        draftOrderHint: 'Matching names are paired first; remaining items follow their original order. A blank means no item. Comparison order is not save order; check the position numbers.',
+        draftPosition: 'Position',
+        draftNameMatch: 'Matched by name',
+        draftOrderMatch: 'Paired by remaining order',
+        draftInvalid: 'This draft cannot be read. Discard and regenerate it; confirmation is disabled to prevent mistakes.',
+        draftInvalidOperation: 'Unknown operation',
+        draftLocalPending: 'Save or resolve unsaved edits in this scenario before confirming the draft.',
+        draftSyncing: 'Waiting for the saved scenario to update. Please wait.',
         draftConfirm: 'Confirm and save',
+        draftConfirmDelete: 'Confirm deletion',
         draftReject: 'Discard draft',
         draftConfirmPrompt: 'Save and apply this draft locally? Unsaved changes in the current editor may be lost.',
+        draftConfirmDeletePrompt: 'Delete scenario “{name}”? This takes effect immediately and cannot be undone. Unsaved changes in the current editor may be lost.',
         draftDanger: 'Review these rules carefully: they affect model output.',
         draftSuccess: 'Done',
         draftFailed: 'Operation failed',
         noSession: 'Open a DSH session first, then return to this page.',
         shareManual: 'Copy this text manually',
         mentionDescription: 'Reference the plain-speak scenario assistant',
-        mentionInstruction: 'When managing plain-speak scenarios, first understand the user’s intent; use scenario_draft to propose a draft for confirmation instead of saving directly. Typing @说人话 directly has the same meaning as selecting this candidate.',
+        mentionInstruction: 'When viewing, modifying, or deleting an existing plain-speak scenario, first call scenario_list to read the current configuration. If reading fails or the target is unclear, say so instead of guessing. Use scenario_draft to propose a draft for confirmation instead of saving directly. Typing @说人话 directly has the same meaning as selecting this candidate.',
         share: 'Copy current scenario',
         shareCopied: 'Scenario copied',
         shareFailed: 'Copy failed; check clipboard permissions',
@@ -198,6 +238,67 @@ window.__ModuleLoader__.load({
       return [['criteria', 'fieldCriteria'], ['format', 'fieldFormat'], ['disclosure', 'fieldDisclosure']]
         .filter(([field]) => typeof scenario[field] === 'string')
         .map(([field, label]) => ({ title: t(label), content: scenario[field] }))
+    }
+
+    // Match exact names in old order; duplicate names pair in occurrence order.
+    // The unmatched tails retain each side's original order.
+    function alignDraftItems(oldItems, newItems) {
+      const used = new Set(), pairs = [], remainingOld = []
+      oldItems.forEach((item, index) => {
+        const match = newItems.findIndex((candidate, j) => !used.has(j) && candidate.title === item.title)
+        if (match < 0) remainingOld.push({ item, position: index + 1 })
+        else {
+          used.add(match)
+          pairs.push({ before: item, after: newItems[match], oldPosition: index + 1, newPosition: match + 1, matchedByName: true })
+        }
+      })
+      const remainingNew = newItems.map((item, index) => ({ item, position: index + 1 })).filter((_, index) => !used.has(index))
+      for (let i = 0; i < Math.max(remainingOld.length, remainingNew.length); i++) {
+        pairs.push({ before: remainingOld[i]?.item ?? null, after: remainingNew[i]?.item ?? null, oldPosition: remainingOld[i]?.position ?? null, newPosition: remainingNew[i]?.position ?? null })
+      }
+      return pairs
+    }
+
+    // Draft baselines are snapshots from creation time, not the live store.
+    function draftComparison(proposal, t) {
+      const validScenario = (value) => {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+        if (Object.keys(value).some((key) => !['id', 'label', 'match', 'enabled', 'sections', 'criteria', 'format', 'disclosure'].includes(key))) return false
+        if (!['id', 'label', 'match'].every((key) => typeof value[key] === 'string') || (value.enabled !== undefined && typeof value.enabled !== 'boolean')) return false
+        if (['criteria', 'format', 'disclosure'].some((key) => value[key] !== undefined && typeof value[key] !== 'string')) return false
+        if (value.sections !== undefined && (!Array.isArray(value.sections) || value.sections.some((item) => !item || typeof item !== 'object' || Array.isArray(item) || Object.keys(item).some((key) => !['title', 'content', 'enabled'].includes(key)) || typeof item.title !== 'string' || typeof item.content !== 'string' || (item.enabled !== undefined && typeof item.enabled !== 'boolean')))) return false
+        return !(Array.isArray(value.sections) && ['criteria', 'format', 'disclosure'].some((key) => value[key] !== undefined))
+      }
+      try {
+        const before = proposal.base === null ? null : JSON.parse(proposal.base)
+        const after = proposal.operation === 'delete' ? null : proposal.scenario
+        if (!['upsert', 'delete'].includes(proposal.operation) || (before !== null && !validScenario(before)) || (after !== null && !validScenario(after)) || (proposal.operation === 'delete' && (!before || proposal.scenario !== undefined)) || (proposal.operation === 'upsert' && !after) || (before && before.id !== proposal.scenarioId) || (after && after.id !== proposal.scenarioId)) return null
+        const items = (scenario) => scenario ? sectionsFor(scenario, t).map((item) => ({ title: item.title, content: item.content, enabled: item.enabled !== false })) : []
+        const oldItems = items(before), newItems = items(after)
+        return { before, after, oldItems, newItems, pairs: alignDraftItems(oldItems, newItems) }
+      } catch { return null }
+    }
+
+    // Compare effective status as displayed; position changes remain reviewable.
+    function draftChangedRows(comparison, t) {
+      const { before, after, pairs } = comparison
+      const field = (scenario, key) => scenario ? scenario[key] : null
+      const enabled = (scenario) => scenario ? t(scenario.enabled === false ? 'switchOff' : 'switchOn') : null
+      const rows = [
+        { key: 'name', label: t('fieldName'), before: field(before, 'label'), after: field(after, 'label') },
+        { key: 'id', label: 'ID', before: field(before, 'id'), after: field(after, 'id') },
+        { key: 'match', label: t('fieldMatch'), before: field(before, 'match'), after: field(after, 'match') },
+        { key: 'enabled', label: t('scenarioEnabled'), before: enabled(before), after: enabled(after) },
+        ...pairs.map((pair, index) => ({ key: `item-${index}`, item: true, ...pair })),
+      ]
+      return rows.filter((row) => JSON.stringify(row.before) !== JSON.stringify(row.after) || (row.item && row.oldPosition !== row.newPosition))
+    }
+
+    function acceptedDraftObserved(scenarios, proposal, t) {
+      const stored = scenarios.find((item) => item.id === proposal.scenarioId)
+      if (!stored || proposal.operation !== 'upsert') return false
+      const comparison = draftComparison({ ...proposal, base: JSON.stringify(fixedScenarioIdentity(stored)), scenario: fixedScenarioIdentity(proposal.scenario) }, t)
+      return !!comparison && draftChangedRows(comparison, t).length === 0
     }
 
     /* CIALLO_SECTION_DRAFTS */
@@ -373,7 +474,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function ScenarioForm({ t, scenario, writable, onChange, status, onRetry, isStaged, onCopy, canCopy }) {
+    function ScenarioForm({ t, scenario, writable, onChange, status, onRetry, isStaged, onCopy, canCopy, editorGuard }) {
       const fixed = scenario.id === 'generic'
       const [enteringKey, setEnteringKey] = useState(null)
       const [sections, setSections] = useState(() => createSectionDrafts(sectionsFor(scenario, t)))
@@ -382,6 +483,11 @@ window.__ModuleLoader__.load({
       const focusedKey = useRef(null)
       const [editors, setEditors] = useState({})
       const dirtyFields = useRef(new Set(isStaged ? ['label', 'match'] : []))
+      useEffect(() => {
+        const guard = { id: scenario.id, hasChanges: () => dirtyFields.current.size > 0 || sectionsRef.current.some((item) => !item.saved || item.title !== item.saved.title || item.content !== item.saved.content || (item.enabled !== false) !== (item.saved.enabled !== false)) }
+        editorGuard.current = guard
+        return () => { if (editorGuard.current === guard) editorGuard.current = null }
+      }, [scenario.id, editorGuard])
       const updateDrafts = (next) => { sectionsRef.current = next; setSections(next) }
       const saveScenario = (change = {}, sectionsChanged = true, defer = false) => onChange({ ...scenario, ...change, sections: savedSections(sectionsRef.current) }, false, sectionsChanged ? 'sections' : 'fields', defer)
       const setField = (field) => (event) => { dirtyFields.current.add(field); saveScenario({ [field]: event.target.value }, false, true) }
@@ -487,13 +593,52 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function DraftComparison({ comparison, t }) {
+      const rows = draftChangedRows(comparison, t)
+      const isNew = comparison.before === null
+      const columns = { display: 'grid', gridTemplateColumns: isNew ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: 8 }
+      const text = (value) => h('div', { style: { fontSize: 13, lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, value == null ? t('draftMissing') : value === '' ? t('draftEmptyValue') : value)
+      const side = (row, value, position, sideLabel) => {
+        if (row.item && value === null) return h('div', { style: { minWidth: 0 }, role: 'img', 'aria-label': `${sideLabel}: ${t('draftNoItems')}` })
+        const title = row.item ? value.title || t('draftEmptyValue') : row.label
+        return h('div', { style: { minWidth: 0 } },
+          h('strong', { style: { display: 'block', fontSize: 13, marginBottom: 8, overflowWrap: 'anywhere' } }, title),
+          h('div', { style: { padding: '10px 12px', borderRadius: 6, background: 'var(--dsw-alias-bg-secondary, rgba(127,127,127,.07))' } },
+            row.item ? h('div', null,
+              h('div', { style: { ...styles.fieldHint, marginBottom: 6 } }, `${t('draftPosition')}: ${position} · ${t('fieldEnabled')}: ${t(value.enabled ? 'switchOn' : 'switchOff')}`),
+              text(value.content)) : text(value)))
+      }
+      if (!rows.length) return h('p', { style: styles.fieldHint }, t('draftNoChanges'))
+      return h('div', null,
+        isNew ? null : h('div', { style: { ...columns, paddingTop: 12 } },
+          h('strong', { style: styles.fieldHint }, t('draftBefore')),
+          h('strong', { style: styles.fieldHint }, t('draftAfter'))),
+        rows.map((row) => h('div', { key: row.key, style: { ...columns, padding: '12px 0', borderBottom: '1px solid var(--dsw-alias-border-primary, rgba(127,127,127,.2))' } },
+          isNew ? null : side(row, row.before, row.oldPosition, t('draftBefore')),
+          side(row, row.after, row.newPosition, t('draftAfter')))))
+    }
+
     function ScenarioPage({ t, form, sessions, remote }) {
       const snapshot = useFormSnapshot(form)
       const sessionList = useFormSnapshot(sessions.list)
       const [actionError, setActionError] = useState('')
       const [manualShare, setManualShare] = useState('')
       const [busy, setBusy] = useState(false)
-      const [formEpoch, setFormEpoch] = useState(0)
+      const [pendingRefresh, setPendingRefresh] = useState({})
+      const [acceptingId, setAcceptingId] = useState(null)
+      const [refreshTokens, setRefreshTokens] = useState({})
+      const editorGuard = useRef(null)
+      useEffect(() => {
+        const scenarios = Array.isArray(snapshot.value?.scenarios) ? snapshot.value.scenarios : []
+        const observed = Object.values(pendingRefresh).filter((proposal) => acceptedDraftObserved(scenarios, proposal, t))
+        if (!observed.length) return
+        setRefreshTokens((current) => ({ ...current, ...Object.fromEntries(observed.map((proposal) => [proposal.scenarioId, proposal.id])) }))
+        setPendingRefresh((current) => {
+          const next = { ...current }
+          for (const proposal of observed) if (next[proposal.scenarioId]?.id === proposal.id) delete next[proposal.scenarioId]
+          return next
+        })
+      }, [snapshot, pendingRefresh, t])
       const sessionId = sessionList.ids.find((id) => sessionList.byId[id]?.origin !== 'subagent')
       const command = async (input) => {
         if (!sessionId) throw new Error(t('noSession'))
@@ -507,6 +652,7 @@ window.__ModuleLoader__.load({
       }
       const [activeId, setActiveId] = useState(null)
       const [activePage, setActivePage] = useState('scenarios')
+      const [activeProposalId, setActiveProposalId] = useState(null)
       const [drafts, setDrafts] = useState({})
       const [statuses, setStatuses] = useState({})
       const [toast, setToast] = useState(null)
@@ -620,16 +766,34 @@ window.__ModuleLoader__.load({
       const stored = Array.isArray(snapshot.value.scenarios) ? snapshot.value.scenarios : []
       let proposals = []
       let invalidProposals = false
-      try { const parsed = JSON.parse(snapshot.value.scenarioDrafts || '[]'); if (Array.isArray(parsed)) proposals = parsed; else invalidProposals = true } catch { invalidProposals = true }
+      try {
+        const parsed = JSON.parse(snapshot.value.scenarioDrafts || '[]')
+        if (Array.isArray(parsed)) {
+          proposals = parsed.filter((item) => item && typeof item === 'object' && !Array.isArray(item) && typeof item.id === 'string')
+          invalidProposals = proposals.length !== parsed.length
+        } else invalidProposals = true
+      } catch { invalidProposals = true }
+      const activeProposal = proposals.find((proposal) => proposal.id === activeProposalId) ?? proposals[0]
       const resolveProposal = async (proposal, action) => {
-        if (action === 'accept' && !window.confirm(t('draftConfirmPrompt'))) return
+        if (action === 'accept') {
+          if (pendingRefresh[proposal.scenarioId]) { setActionError(t('draftSyncing')); return }
+          if (running.current || pending.current.size || draftsRef.current[proposal.scenarioId] || (editorGuard.current?.id === proposal.scenarioId && editorGuard.current.hasChanges())) {
+            setActionError(t('draftLocalPending'))
+            return
+          }
+          const comparison = draftComparison(proposal, t)
+          if (!comparison) return
+          const prompt = proposal.operation === 'delete' ? t('draftConfirmDeletePrompt').replace('{name}', comparison.before.label || proposal.scenarioId) : t('draftConfirmPrompt')
+          if (!window.confirm(prompt)) return
+        }
         setBusy(true); setActionError('')
+        if (action === 'accept') setAcceptingId(proposal.scenarioId)
         try {
           await command({ action, draftId: proposal.id, baseDraft: proposal })
-          if (action === 'accept') setFormEpoch((value) => value + 1)
+          if (action === 'accept' && proposal.operation === 'upsert') setPendingRefresh((current) => ({ ...current, [proposal.scenarioId]: proposal }))
           setToast({ text: 'draftSuccess' })
         } catch (error) { setActionError(String(error?.message || error)) }
-        finally { setBusy(false) }
+        finally { setBusy(false); setAcceptingId(null) }
       }
       const visible = stored.map((item) => { const value = fixedScenarioIdentity(drafts[item.id]?.scenario ?? item); return { ...value, sections: sectionsFor(value, t) } })
         .filter((item) => !drafts[item.id]?.removed)
@@ -668,21 +832,30 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', style: styles.navButton(activePage === 'records'), 'aria-current': activePage === 'records' ? 'page' : undefined, onClick: () => setActivePage('records') }, `${t('aiRecords')} (${proposals.length})`),
           ),
           h('div', { style: styles.content },
-          h('section', { hidden: activePage !== 'records', style: { ...styles.scroller, paddingTop: 7, display: activePage === 'records' ? 'block' : 'none' } },
-          h('h3', { style: { fontSize: 15, margin: '0 0 12px' } }, `${t('aiHeading')} · ${t('draftHeading')} (${proposals.length})`),
-          h('p', { style: styles.fieldHint }, t('aiHint')),
-          snapshot.writable ? null : h('p', { style: styles.error }, t('readOnly')),
-          !sessionId ? h('p', { style: styles.error }, t('noSession')) : null,
-          invalidProposals ? h('p', { role: 'alert', style: styles.error }, t('draftFailed')) : null,
-          actionError ? h('p', { role: 'alert', style: styles.error }, `${t('draftFailed')}: ${actionError}`) : null,
-          proposals.length === 0 ? h('p', { style: styles.fieldHint }, t('draftEmpty')) : proposals.map((proposal) => h('section', { key: proposal.id, style: { padding: '10px 0', borderBottom: '1px solid var(--dsw-alias-border-primary, rgba(127,127,127,.25))' } },
-            h('strong', null, `${proposal.operation}: ${proposal.scenario?.label || proposal.scenarioId}`),
-            h('p', { style: styles.fieldHint }, t('draftDanger')),
-            h('div', { style: { display: 'flex', gap: 12, flexWrap: 'wrap' } },
-              h('div', { style: { flex: 1, minWidth: 220 } }, h('b', null, t('draftBefore')), h('pre', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12 } }, proposal.base || '—')),
-              h('div', { style: { flex: 1, minWidth: 220 } }, h('b', null, t('draftAfter')), h('pre', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12 } }, proposal.scenario ? JSON.stringify(proposal.scenario, null, 2) : '—'))),
-            h('button', { type: 'button', disabled: busy || !snapshot.writable || !sessionId, style: styles.button(true), onClick: () => void resolveProposal(proposal, 'accept') }, t('draftConfirm')),
-            h('button', { type: 'button', disabled: busy || !snapshot.writable || !sessionId, style: styles.button(false), onClick: () => void resolveProposal(proposal, 'reject') }, t('draftReject'))))),
+          h('section', { hidden: activePage !== 'records', style: { ...styles.content, display: activePage === 'records' ? 'flex' : 'none' } },
+            proposals.length ? h('div', { role: 'tablist', 'aria-label': t('draftHeading'), style: { ...styles.tabs, flexShrink: 0, overflowX: 'auto', overflowY: 'hidden' } },
+              proposals.map((proposal, index) => {
+                const comparison = draftComparison(proposal, t)
+                const name = proposal.scenario?.label || comparison?.before?.label || proposal.scenarioId || t('draftInvalidOperation')
+                const duplicate = proposals.filter((item) => (item.scenario?.label || draftComparison(item, t)?.before?.label || item.scenarioId || t('draftInvalidOperation')) === name).length > 1
+                return h('button', { key: proposal.id, type: 'button', role: 'tab', 'aria-selected': activeProposal === proposal, style: { ...styles.tab(activeProposal === proposal), flexShrink: 0 }, onClick: () => { setActiveProposalId(proposal.id); setActionError('') } }, duplicate ? `${name} (${index + 1})` : name)
+              })) : null,
+            h('div', { style: styles.scroller },
+              snapshot.writable ? null : h('p', { style: styles.error }, t('readOnly')),
+              !sessionId ? h('p', { style: styles.error }, t('noSession')) : null,
+              invalidProposals ? h('p', { role: 'alert', style: styles.error }, t('draftFailed')) : null,
+              actionError ? h('p', { role: 'alert', style: styles.error }, `${t('draftFailed')}: ${actionError}`) : null,
+              !activeProposal ? (invalidProposals ? null : h('p', { style: styles.fieldHint }, t('draftEmpty'))) : (() => {
+              const proposal = activeProposal
+              const comparison = draftComparison(proposal, t)
+              return h('section', { role: 'tabpanel', style: { padding: '4px 0 16px', borderBottom: '1px solid var(--dsw-alias-border-primary, rgba(127,127,127,.25))' } },
+                proposal.operation === 'delete' && comparison ? h('p', { style: styles.error }, t('draftDelete')) : null,
+                comparison ? h(DraftComparison, { comparison, t }) : h('p', { role: 'alert', style: styles.error }, t('draftInvalid')),
+                h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 } },
+                  h('button', { type: 'button', disabled: !comparison || busy || !snapshot.writable || !sessionId, style: styles.button(true), onClick: () => void resolveProposal(proposal, 'accept') }, t(proposal.operation === 'delete' ? 'draftConfirmDelete' : 'draftConfirm')),
+                  h('button', { type: 'button', disabled: busy || !snapshot.writable || !sessionId, style: styles.button(false), onClick: () => void resolveProposal(proposal, 'reject') }, t('draftReject'))))
+            })())),
+
         h('div', { hidden: activePage !== 'scenarios', style: { ...styles.content, display: activePage === 'scenarios' ? 'flex' : 'none' } },
         manualShare ? h('div', null, h('p', { style: styles.fieldHint }, t('shareManual')), h('textarea', { readOnly: true, style: styles.textarea(120), value: manualShare, onFocus: (event) => event.target.select() })) : null,
         snapshot.writable ? null : h('p', { style: styles.error }, t('readOnly')),
@@ -702,8 +875,9 @@ window.__ModuleLoader__.load({
           )),
           h('button', { style: styles.addTab, title: t('newLabel'), disabled: !snapshot.writable, onClick: add }, t('newTab')),
         ),
+        active && (acceptingId === active.id || pendingRefresh[active.id]) ? h('p', { role: 'status', style: styles.fieldHint }, t('draftSyncing')) : null,
         h('div', { style: styles.scroller }, active ? h(ScenarioForm, {
-          key: `${active.id}:${formEpoch}`, t, scenario: active, writable: snapshot.writable,
+          key: `${active.id}:${refreshTokens[active.id] || ''}`, t, scenario: active, writable: snapshot.writable && acceptingId !== active.id && !pendingRefresh[active.id], editorGuard,
           onCopy: copyScenario, canCopy: !!savedActive,
           isStaged: !!drafts[active.id]?.deferred,
           status: statuses[active.id], onChange: enqueue,

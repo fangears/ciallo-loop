@@ -17,6 +17,18 @@ function fixture() {
   return { tools, commands, command, get state() { return structuredClone(state) }, mutate(fn) { state = fn(structuredClone(state)) } }
 }
 
+test('registered tools expose canonical output and render live scenario data', async () => {
+  const f = fixture()
+  for (const tool of f.tools.values()) {
+    assert.deepEqual(tool.output.schema, { type: 'object', additionalProperties: true })
+    assert.equal(typeof tool.output.render, 'function')
+  }
+  const tool = f.tools.get('scenario_list')
+  const result = await tool.execute({})
+  assert.equal(result.scenarios.find(s => s.id === 'work').sections[0].enabled, false)
+  assert.deepEqual(JSON.parse(tool.output.render({}, result)[0].text), result)
+})
+
 test('single scenario draft persists without applying, user accept preserves others', async () => {
   const f = fixture(), proposal = { ...custom, sections: [{ title: '规则', content: '新内容' }] }
   const result = await f.tools.get('scenario_draft').execute({ operation: 'upsert', scenario: proposal })
@@ -122,5 +134,6 @@ test('optional system prompt advertises explicit mention without requiring it', 
   const ctx = { on() {}, logger: { info() {}, warn() {} }, tools: { register() {} }, commands: { register() {} }, inject(names, fn) { assert.deepEqual(names, ['systemPrompt']); fn({ systemPrompt: { section(value) { section = value } } }) } }
   apply(ctx, { scenarios: [generic] })
   assert.match(section.text, /@说人话/)
+  assert.match(section.text, /先调用 scenario_list/)
   assert.match(section.text, /普通问答/)
 })

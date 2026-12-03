@@ -10,7 +10,7 @@ const window = { __ModuleLoader__: { load({ factory }) { plugin = factory(() => 
 vm.runInNewContext(source
   .replace('/* CIALLO_GENERIC_IDENTITY */ null', "{ label: '通用', match: 'all' }")
   .replace('/* CIALLO_GENERIC_SECTIONS */ null', '[]')
-  .replace('    return {\n      inject:', '    globalThis.testHelpers = { sharePayload, mentionSource, DICTS };\n    return {\n      inject:'), { window, get testHelpers() { return helpers }, set testHelpers(v) { helpers = v } })
+  .replace('    return {\n      inject:', '    globalThis.testHelpers = { sharePayload, mentionSource, draftComparison, draftChangedRows, acceptedDraftObserved, DICTS };\n    return {\n      inject:'), { window, get testHelpers() { return helpers }, set testHelpers(v) { helpers = v } })
 const t = (key) => helpers.DICTS.zh[key]
 
 test('source is registered and disposed through the host service', () => {
@@ -33,10 +33,84 @@ test('native candidate and codec preserve plain text and serialize instructions'
   assert.equal(result.insert.clipboardText, '@说人话')
   assert.equal(src.codec.clipboardText(result.insert.ref), '@说人话')
   assert.deepEqual(Array.from(src.lexicon()), ['说人话'])
-  assert.match(await src.codec.serialize(result.insert.ref, new AbortController().signal), /scenario_draft/)
+  const instruction = await src.codec.serialize(result.insert.ref, new AbortController().signal)
+  assert.match(instruction, /scenario_draft/)
+  assert.match(instruction, /先调用 scenario_list/)
   await assert.rejects(src.codec.serialize('unknown', new AbortController().signal))
   const controller = new AbortController(); controller.abort()
   await assert.rejects(src.codec.serialize(result.insert.ref, controller.signal))
+})
+
+test('draft comparison preserves ordered rules, disabled items, and legacy values', () => {
+  const old = { id: 'work', label: 'Work', match: '', criteria: 'Old\nrule', format: 'Format', disclosure: 'More', enabled: false }
+  const next = { id: 'work', label: 'Work', match: 'Tasks', sections: [{ title: 'First', content: 'New\nrule', enabled: false }, { title: 'Second', content: 'Second rule' }] }
+  const proposal = { operation: 'upsert', scenarioId: 'work', base: JSON.stringify(old), scenario: next }
+  const result = helpers.draftComparison(proposal, t)
+  assert.equal(result.before.enabled, false)
+  assert.equal(result.oldItems[0].content, 'Old\nrule')
+  assert.equal(result.newItems[0].enabled, false)
+  assert.equal(result.newItems[1].enabled, true)
+  assert.equal(result.pairs.length, 3)
+  assert.equal(proposal.base, JSON.stringify(old))
+  assert.equal(helpers.draftComparison({ ...proposal, base: null }, t).before, null)
+  assert.equal(helpers.draftComparison({ operation: 'delete', scenarioId: 'work', base: JSON.stringify(old) }, t).after, null)
+  assert.equal(helpers.draftComparison({ ...proposal, scenario: { ...next, sections: [] } }, t).newItems.length, 0)
+})
+
+test('draft items match by name first, then pair remaining in order with blanks', () => {
+  const section = (title, content) => ({ title, content })
+  const old = { id: 'work', label: 'Work', match: '', sections: [section('B', 'old B'), section('X', 'old X'), section('A', 'old A'), section('B', 'old B2'), section('Z', 'old Z')] }
+  const next = { ...old, sections: [section('A', 'new A'), section('B', 'new B'), section('Y', 'new Y'), section('B', 'new B2')] }
+  const result = helpers.draftComparison({ operation: 'upsert', scenarioId: 'work', base: JSON.stringify(old), scenario: next }, t)
+  assert.deepEqual(Array.from(result.pairs, p => [p.before?.title ?? null, p.after?.title ?? null, p.oldPosition, p.newPosition, !!p.matchedByName]), [
+    ['B', 'B', 1, 2, true], ['A', 'A', 3, 1, true], ['B', 'B', 4, 4, true], ['X', 'Y', 2, 3, false], ['Z', null, 5, null, false],
+  ])
+  assert.deepEqual(Array.from(result.newItems, item => item.title), ['A', 'B', 'Y', 'B'])
+  const extra = helpers.draftComparison({ operation: 'upsert', scenarioId: 'work', base: JSON.stringify({ ...old, sections: [] }), scenario: next }, t)
+  assert.ok(extra.pairs.every(p => p.before === null && p.after))
+  const emptyNames = helpers.draftComparison({ operation: 'upsert', scenarioId: 'work', base: JSON.stringify({ ...old, sections: [section('', 'old')] }), scenario: { ...next, sections: [section('', 'new')] } }, t)
+  assert.equal(emptyNames.pairs[0].matchedByName, true)
+})
+
+test('changed rows hide unchanged fields but retain changes, reorder and missing items', () => {
+  const old = { id: 'work', label: 'Work', match: 'Tasks', sections: [{ title: 'A', content: 'a' }, { title: 'B', content: 'b' }, { title: 'C', content: 'c', enabled: false }] }
+  const compare = (before, after) => helpers.draftComparison({ operation: 'upsert', scenarioId: 'work', base: before && JSON.stringify(before), scenario: after }, t)
+  assert.equal(helpers.draftChangedRows(compare(old, structuredClone(old)), t).length, 0)
+  const next = { ...old, match: 'Other', sections: [{ title: 'B', content: 'b' }, { title: 'A', content: 'a' }, { title: 'C', content: 'c', enabled: true }, { title: 'D', content: 'd' }] }
+  const rows = helpers.draftChangedRows(compare(old, next), t)
+  assert.deepEqual(Array.from(rows, row => row.key), ['match', 'item-0', 'item-1', 'item-2', 'item-3'])
+  assert.equal(rows[1].oldPosition, 1)
+  assert.equal(rows[1].newPosition, 2)
+  assert.equal(rows[3].before.enabled, false)
+  assert.equal(rows[3].after.enabled, true)
+  assert.equal(rows[4].before, null)
+  assert.ok(helpers.draftChangedRows(compare(null, old), t).some(row => row.item && row.before === null))
+  const deleted = helpers.draftComparison({ operation: 'delete', scenarioId: 'work', base: JSON.stringify(old) }, t)
+  assert.ok(helpers.draftChangedRows(deleted, t).some(row => row.item && row.after === null))
+})
+
+test('accepted draft refresh waits for the matching scenario snapshot', () => {
+  const old = { id: 'work', label: 'Work', match: 'Tasks', sections: [{ title: 'Rule', content: 'old' }] }
+  const updated = { ...old, sections: [{ title: 'Rule', content: 'new' }] }
+  const proposal = { id: 'draft-1', operation: 'upsert', scenarioId: 'work', base: JSON.stringify(old), scenario: updated }
+  assert.equal(helpers.acceptedDraftObserved([old], proposal, t), false)
+  assert.equal(helpers.acceptedDraftObserved([], proposal, t), false)
+  assert.equal(helpers.acceptedDraftObserved([{ ...updated, enabled: true, sections: [{ ...updated.sections[0], enabled: true }] }], proposal, t), true)
+  assert.equal(helpers.acceptedDraftObserved([updated], { ...proposal, operation: 'delete' }, t), false)
+  assert.equal(helpers.acceptedDraftObserved([{ ...updated, sections: [{ title: 'Rule', content: 'other' }] }], proposal, t), false)
+})
+
+test('draft comparison rejects malformed or unreviewable proposals', () => {
+  const scenario = { id: 'work', label: 'Work', match: '', sections: [] }
+  const proposal = { operation: 'upsert', scenarioId: 'work', base: null, scenario }
+  for (const bad of [
+    { ...proposal, base: '{' },
+    { ...proposal, scenario: { ...scenario, extra: 'hidden' } },
+    { ...proposal, scenario: { ...scenario, sections: [], criteria: 'hidden' } },
+    { ...proposal, scenarioId: 'different' },
+    { ...proposal, operation: 'delete' },
+    { ...proposal, operation: 'unknown' },
+  ]) assert.equal(helpers.draftComparison(bad, t), null)
 })
 
 test('versioned share contains only saved canonical scenario data and safe draft guidance', () => {

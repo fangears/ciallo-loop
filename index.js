@@ -71,7 +71,7 @@ export function apply(ctx, config) {
   // Optional: the plugin remains usable in hosts without system-prompt.
   ctx.inject?.(['systemPrompt'], (child) => child.systemPrompt.section({
     name: 'ciallo-loop:scenario-draft', order: 8000, interpolate: false,
-    text: '当用户明确以“@说人话”请求拟定、修改、导入或删除输出场景时，使用 scenario_draft 创建单场景草稿，不直接生效；提示用户在页面审阅确认。普通问答不需要创建场景草稿。',
+    text: '当用户明确以“@说人话”管理输出场景时，查看、修改或删除已有场景前先调用 scenario_list 读取当前配置，依据结果确定目标并保留未要求更改的内容；读取失败或目标不明确时说明情况，勿臆造。拟定、修改、导入或删除场景使用 scenario_draft 创建单场景草稿，不直接生效；提示用户在页面审阅确认。普通问答不需要创建场景草稿。',
   }))
   registerScenarioCommand(ctx, config)
   seedScenarios(ctx, config)
@@ -111,7 +111,6 @@ async function* optimizeStream(ctx, config, options, source, minChars) {
       return
     }
     const lastUser = extractLastUserText(options.messages)
-
     // 1. Classify the scenario.
     const scenario = await classifyScenario(ctx, scenarios, lastUser, draft, options, auxUsages)
     ctx.logger.info(`ciallo-loop: scenario="${scenario.id}", running critique`)
@@ -308,7 +307,8 @@ function registerScenarioTools(ctx, config) {
   // Keep old names as explicit failures for old callers, never direct writes.
   const retired = (name) => ({ name, description: '已停用：不能直接修改场景，请使用 scenario_draft。', parameters: { type: 'object', properties: {}, additionalProperties: true }, execute: async () => ({ ok: false, message: '直接写入已禁止；请创建单场景草稿并等待用户确认。' }) })
   for (const tool of [listTool, draftTool, retired('scenario_save'), retired('scenario_reset')]) {
-    try { ctx.tools.register(tool) } catch (error) { ctx.logger.warn(`ciallo-loop: cannot register ${tool.name}: ${errorMessage(error)}`) }
+    const output = { schema: { type: 'object', additionalProperties: true }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] }
+    try { ctx.tools.register({ ...tool, output }) } catch (error) { ctx.logger.warn(`ciallo-loop: cannot register ${tool.name}: ${errorMessage(error)}`) }
   }
 }
 
@@ -405,7 +405,7 @@ async function reviseDraft(ctx, scenario, draft, issues, options, auxUsages) {
   const cap = typeof scenario.maxTokensCap === 'number' ? scenario.maxTokensCap : draft.length * 2 + 512
   return await auxCall(ctx,
     [
-      '你是回复改写器。依据评审问题改写草稿，遵守以下契约；只输出改写后的完整回复正文，不要任何解释、道歉或前后缀。',
+      '你是回复改写器。以现有内容为基础，在不修改立场、意图、事情、任务状态等信息的前提下完成场景要求的优化。依据评审问题改写草稿；只输出改写后的完整回复正文，不要任何解释、道歉或前后缀。',
       ...scenarioSections(scenario).filter((section) => section.title.trim() && section.content.trim()).map((section) => `【${section.title}】${section.content}`),
       '保持草稿的语言；命令、代码、数字与事实信息不得改变含义。',
     ].join('\n'),

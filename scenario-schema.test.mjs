@@ -99,10 +99,11 @@ test('critique and rewrite prompts omit disabled section content', async () => {
     { title: '关闭标题', content: '关闭秘密内容', enabled: false },
   ] }] })
   const chunks = []
-  for await (const chunk of await listener({ provider: 'test-provider', model: 'test', sessionId: 'session', messages: [] }, () => plainStream(responses[0]))) chunks.push(chunk)
+  for await (const chunk of await listener({ provider: 'test-provider', model: 'test', sessionId: 'session', messages: [{ role: 'user', content: [{ type: 'text', text: '请修复问题' }] }] }, () => plainStream(responses[0]))) chunks.push(chunk)
   assert.equal(chunks.find((chunk) => chunk.type === 'block-end').block.text, responses[3])
   assert.equal(calls.length, 3)
   assert.ok(calls.every((call) => call.provider === 'test-provider' && call.model === 'test'))
+  assert.match(calls[2].system, /以现有内容为基础，在不修改立场、意图、事情、任务状态等信息的前提下完成场景要求的优化/)
   for (const call of calls.slice(1)) {
     assert.match(call.system, /保留标题.*保留内容/)
     assert.doesNotMatch(call.system, /关闭标题|关闭秘密内容/)

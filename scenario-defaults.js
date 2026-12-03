@@ -7,7 +7,7 @@ export const GENERIC_IDENTITY = Object.freeze({
 export const GENERIC_SECTIONS = Object.freeze([
   { title: '优化标准', content: '直接回答问题本身；删除重复与客套；要点可扫读；保持草稿的原有语言与语气' },
   { title: '格式要求', content: '先给结论 → 必要细节按短小节展开；每节不超过 14 行' },
-  { title: 'Ciallo', content: '在每个对话结尾的新一行新增一个“Ciallo～(∠・ω< )”' },
+  { title: 'Ciallo', content: '每次回复末尾另起一行，输出“Ciallo～(∠・ω< )”。' },
 ])
 
 export function fixedScenarioIdentity(scenario) {
