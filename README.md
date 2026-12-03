@@ -11,6 +11,6 @@ DeepSeek Harness 插件：启用后按自定义场景评审会话的最终文本
 
 ## 安装
 
-本项目采用 Git 固定提交分发。通过 DSH 的插件市场选择可信索引中的“说人话”并确认安装来源；也可在插件安装界面使用市场所列固定提交地址。项目尚未发布 npm 包。
+本项目拟通过 Git 固定提交分发，尚未发布 npm 包。目前已申请开放插件市场收录，尚待审核；进度和待办见 [插件市场收录跟踪](docs/MARKETPLACE.md)。收录后可在可信索引中搜索“说人话”，确认安装来源后安装。
 
 更多实现细节见 [插件说明](docs/DETAIL.md)。本项目采用 [MIT 许可证](LICENSE)，第三方组件许可见 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)。
