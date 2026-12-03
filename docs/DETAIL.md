@@ -27,10 +27,11 @@ The built-in default contains only `generic` (通用), a fallback for all tasks.
 
 ## Managing scenarios
 
-The scenario registry is the plugin's `scenarios` configuration field. Both management surfaces write it through the settings channel, which persists with the active profile — edits apply to later turns immediately and survive restarts:
+The scenario registry is local to the active DSH profile. Workspaces and sessions using that profile share its scenarios; copying or synchronizing the profile also copies them. The built-in default is a template, not a shared editable registry.
 
-- **Management page**: click the「说人话」entry in the left sidebar's icon rail. Edit each scenario's fields and extension items; changes save automatically. Use the「+」tab to create a scenario, and the recommended item button to add a positive example.
-- **Agent tools**: `scenario_list`, `scenario_save` (full-list replace), `scenario_reset` (restore built-ins) — just ask the session assistant.
+- **Management page**: click「说人话」in the left sidebar. Manually edit scenario fields and items, or review and confirm AI proposals. Use the「+」tab to create a scenario.
+- **AI proposals**: in any DSH session, type `@说人话` and describe a scenario. The assistant can read scenarios with `scenario_list` and propose one with `scenario_draft`. The proposal does not take effect until you review and confirm it on the management page. Direct full-list AI save and reset are disabled.
+- **Share**: copy a scenario from the management page and send the text to an assistant in another DSH installation. The recipient reviews the resulting local proposal before applying it. Check the content for sensitive information before sharing.
 
 Built-in scenario: `generic` (通用). Deleting a custom scenario removes it from the classifier catalog.
 

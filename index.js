@@ -14,6 +14,8 @@
 // the plain draft, never breaking the main conversation.
 
 import Schema from './vendor/schemastery.mjs'
+import { createHash, randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { GENERIC_IDENTITY, GENERIC_SECTIONS, fixedScenarioIdentity } from './scenario-defaults.js'
 
 const DEFAULT_MIN_CHARS = 60
@@ -45,9 +47,10 @@ export const Config = Schema.object({
   minChars: Schema.number().default(DEFAULT_MIN_CHARS),
   optimize: Schema.boolean().default(true),
   scenarios: Schema.array(scenarioSchema).volatile(),
+  scenarioDrafts: Schema.string().volatile(),
 })
 
-export const inject = ['llm', 'tools', 'settings']
+export const inject = ['llm', 'tools', 'settings', 'commands', 'configEditor']
 
 /** Auxiliary (classify/critique/revise) streams, excluded from interception. */
 const auxRequests = new WeakSet()
@@ -65,6 +68,12 @@ export function apply(ctx, config) {
   })
 
   registerScenarioTools(ctx, config)
+  // Optional: the plugin remains usable in hosts without system-prompt.
+  ctx.inject?.(['systemPrompt'], (child) => child.systemPrompt.section({
+    name: 'ciallo-loop:scenario-draft', order: 8000, interpolate: false,
+    text: '当用户明确以“@说人话”请求拟定、修改、导入或删除输出场景时，使用 scenario_draft 创建单场景草稿，不直接生效；提示用户在页面审阅确认。普通问答不需要创建场景草稿。',
+  }))
+  registerScenarioCommand(ctx, config)
   seedScenarios(ctx, config)
 
   ctx.logger.info(`ciallo-loop: llm/stream listener active; scenario loop on final outputs (min ${minChars} chars)`)
@@ -144,10 +153,11 @@ function seedScenarios(ctx, config) {
   const cell = config?.scenarios
   const current = typeof cell?.get === 'function' ? cell.get() : cell
   if (Array.isArray(current) && current.length > 0) return
-  ctx.settings.mutate(SETTINGS_NAMESPACE, [
-    { op: 'set', path: ['scenarios'], value: BUILTIN_SCENARIOS },
-  ]).then(
-    () => ctx.logger.info('ciallo-loop: seeded default scenarios into configuration'),
+  Promise.resolve().then(() => editConfig(ctx, (current) => {
+    if (Array.isArray(current.scenarios) && current.scenarios.length > 0) return current
+    return { ...current, scenarios: structuredClone(BUILTIN_SCENARIOS) }
+  })).then(
+    () => ctx.logger.info('ciallo-loop: initialized default scenarios'),
     (error) => ctx.logger.warn(`ciallo-loop: scenario seed failed: ${errorMessage(error)}`),
   )
 }
@@ -201,109 +211,154 @@ function validateScenarios(entries) {
 // Scenario management tools: the agent-facing management surface.
 // ---------------------------------------------------------------------------
 
-function registerScenarioTools(ctx, config) {
-  const commit = async (entries) => {
-    if (Array.isArray(entries)) entries = entries.map((entry) => entry && typeof entry === 'object' ? fixedScenarioIdentity(entry) : entry)
-    const error = validateScenarios(entries)
-    if (error) return { ok: false, message: `保存失败：${error}` }
-    await ctx.settings.mutate(SETTINGS_NAMESPACE, [{ op: 'set', path: ['scenarios'], value: entries }])
-    return null
-  }
+// The config editor holds the profile lock while it reconciles and invokes this
+// callback. Never derive a replacement list from a stale volatile cell here.
+function editConfig(ctx, change) {
+  const entry = ctx.fiber?.entry
+  const editor = ctx.configEditor
+  if (!entry || !editor) throw new Error('配置编辑器不可用')
+  return editor.edit(entry, change)
+}
 
+function storedScenarios(current) {
+  return Array.isArray(current.scenarios) && current.scenarios.length ? current.scenarios : BUILTIN_SCENARIOS
+}
+function parseDrafts(value) {
+  if (value === undefined || value === '') return []
+  const drafts = JSON.parse(value)
+  if (!Array.isArray(drafts)) throw new Error('草稿数据损坏，未进行修改')
+  return drafts
+}
+function fingerprint(value) {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex')
+}
+function draftBase(scenario) { return scenario === undefined ? null : JSON.stringify(scenario) }
+function failure(error) { return { ok: false, message: errorMessage(error) } }
+
+function checkDraftScenario(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('场景格式无效')
+  const allowed = new Set([...SCENARIO_FIELDS, ...LEGACY_FIELDS, 'sections', 'enabled'])
+  if (Object.keys(value).some((key) => !allowed.has(key))) throw new Error('场景含未知字段')
+  if (typeof value.id !== 'string' || !value.id.trim() || value.id.length > 80 ||
+      typeof value.label !== 'string' || value.label.length > 200 ||
+      typeof value.match !== 'string' || value.match.length > 4000) throw new Error('场景标识、名称或适用范围无效或过长')
+  for (const key of LEGACY_FIELDS) if (value[key] !== undefined && (typeof value[key] !== 'string' || value[key].length > 10000)) throw new Error('旧版字段无效或过长')
+  if (value.sections !== undefined && (!Array.isArray(value.sections) || value.sections.length > 50 || value.sections.some((section) => !section || typeof section !== 'object' || Array.isArray(section) || Object.keys(section).some((key) => !['title', 'content', 'enabled'].includes(key)) || typeof section.title !== 'string' || section.title.length > 200 || typeof section.content !== 'string' || section.content.length > 10000 || (section.enabled !== undefined && typeof section.enabled !== 'boolean')))) throw new Error('条目无效或过长')
+}
+
+function registerScenarioTools(ctx, config) {
   const listTool = {
     name: 'scenario_list',
-    description:
-      '列出「说人话」输出优化插件的全部场景（含内置与自定义）。每个场景包含 id、label、适用范围 match 和可自定义条目 sections（title、content、可选 enabled）；条目缺省启用，关闭的条目不参与评审或改写。旧版 criteria、format、disclosure 也受支持。',
+    description: '列出全部场景；修改请创建单场景草稿，等待用户在页面确认。',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
-    execute: async () => {
-      const scenarios = currentScenarios(config, true).map((scenario) => {
-        if (!Array.isArray(scenario.sections)) return scenario
-        const { criteria, format, disclosure, ...canonical } = scenario
-        return canonical
-      })
-      return {
-        ok: true,
-        count: scenarios.length,
-        scenarios,
-        message: `共 ${scenarios.length} 个场景：${scenarios.map((scenario) => `${scenario.id}（${scenario.label}）`).join('、')}。保存请用 scenario_save 提交完整列表。`,
-      }
-    },
+    execute: async () => ({ ok: true, scenarios: currentScenarios(config, true) }),
   }
-
-  const saveTool = {
-    name: 'scenario_save',
-    description:
-      '保存「说人话」输出优化插件的完整场景列表（整体替换，立即生效并持久化）。每个场景包含 id、label、match、sections（title、content 和可选 enabled）与场景级可选 enabled；均默认启用，关闭的条目不参与评审或改写。兼容旧版 criteria、format、disclosure。一次优化只使用一个场景；generic（通用）为固定兜底，不可删除，其名称和适用描述始终使用内置值。',
-    parameters: {
-      type: 'object',
-      properties: {
-        scenarios: {
-          type: 'array',
-          description: '完整场景列表，整体替换现有内容',
-          items: {
-            type: 'object',
-            properties: {
-              ...Object.fromEntries([...SCENARIO_FIELDS, ...LEGACY_FIELDS].map((field) => [
-                field,
-                { type: 'string', description: field === 'id' ? '唯一标识，如 tech-dev / generic / indie-ops' : SCENARIO_FIELD_LABELS[field] },
-              ])),
-              sections: { type: 'array', description: '可增删改的优化条目；关闭的条目不参与评审或改写', items: { type: 'object', properties: { title: { type: 'string' }, content: { type: 'string' }, enabled: { type: 'boolean', description: '是否启用该条目；缺省视为启用' } }, required: ['title', 'content'], additionalProperties: false } },
-              enabled: { type: 'boolean', description: '是否启用该场景；缺省视为启用' },
-            },
-            required: SCENARIO_FIELDS,
-            additionalProperties: false,
-          },
-        },
-      },
-      required: ['scenarios'],
-      additionalProperties: false,
-    },
+  const scenarioProperties = {
+    ...Object.fromEntries([...SCENARIO_FIELDS, ...LEGACY_FIELDS].map((field) => [field, { type: 'string' }])),
+    sections: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, content: { type: 'string' }, enabled: { type: 'boolean' } }, required: ['title', 'content'], additionalProperties: false } },
+    enabled: { type: 'boolean' },
+  }
+  const draftTool = {
+    name: 'scenario_draft',
+    description: '创建一个场景的增改或删除草稿，不直接生效。用户必须在页面审阅确认；不可自行确认。',
+    parameters: { type: 'object', properties: {
+      operation: { type: 'string', enum: ['upsert', 'delete', 'import'] },
+      scenario: { type: 'object', properties: scenarioProperties, required: SCENARIO_FIELDS, additionalProperties: false },
+      share: { type: 'object', properties: { format: { type: 'string' }, version: { type: 'number' }, instruction: { type: 'string' }, scenario: { type: 'object', properties: scenarioProperties, required: SCENARIO_FIELDS, additionalProperties: false } }, required: ['format', 'version', 'scenario'], additionalProperties: false },
+      scenarioId: { type: 'string' },
+    }, required: ['operation'], additionalProperties: false },
     execute: async (args) => {
       try {
-        const error = await commit(args?.scenarios)
-        if (error) return { ok: false, message: error }
-        return {
-          ok: true,
-          count: args.scenarios.length,
-          message: `已保存 ${args.scenarios.length} 个场景（${args.scenarios.map((scenario) => scenario.id).join('、')}），后续输出优化立即使用新定义。`,
+        const { operation } = args ?? {}
+        if (!['upsert', 'delete', 'import'].includes(operation)) throw new Error('操作无效')
+        if (Object.keys(args).some((key) => !['operation', 'scenario', 'scenarioId', 'share'].includes(key))) throw new Error('含未知参数')
+        if (operation === 'upsert' && (!args.scenario || args.scenarioId !== undefined || args.share !== undefined)) throw new Error('upsert 必须只提供 scenario')
+        if (operation === 'delete' && (typeof args.scenarioId !== 'string' || !args.scenarioId || args.scenario !== undefined || args.share !== undefined)) throw new Error('delete 必须只提供 scenarioId')
+        if (operation === 'import' && (!args.share || typeof args.share !== 'object' || Array.isArray(args.share) || Object.keys(args.share).some((key) => !['format', 'version', 'instruction', 'scenario'].includes(key)) || args.share.format !== 'ciallo-loop/scenario' || args.share.version !== 1 || (args.share.instruction !== undefined && (typeof args.share.instruction !== 'string' || args.share.instruction.length > 2000)) || !args.share.scenario || args.scenario !== undefined || args.scenarioId !== undefined)) throw new Error('分享格式或版本无效')
+        let scenario = operation === 'import' ? { ...args.share.scenario } : operation === 'upsert' ? { ...args.scenario } : undefined
+        if (scenario) checkDraftScenario(scenario)
+        if (operation === 'import' && !Array.isArray(scenario.sections)) {
+          scenario = { ...scenario, sections: scenarioSections(scenario) }
+          for (const field of LEGACY_FIELDS) delete scenario[field]
         }
-      } catch (error) {
-        return { ok: false, message: `保存失败：${errorMessage(error)}` }
-      }
+        if (operation === 'upsert') scenario = fixedScenarioIdentity(scenario)
+        let id = scenario ? scenario.id : args.scenarioId
+        if (scenario) {
+          const error = validateScenarios(id === 'generic' ? [scenario] : [BUILTIN_SCENARIOS[0], scenario])
+          if (error) throw new Error(error)
+        }
+        if (operation === 'delete' && id === 'generic') throw new Error('不能删除通用场景')
+        const draftId = randomUUID()
+        await editConfig(ctx, (current) => {
+          const scenarios = storedScenarios(current)
+          if (operation === 'import' && (id === 'generic' || scenarios.some((item) => item.id === id))) {
+            id = `import-${randomUUID()}`
+            scenario = { ...scenario, id }
+          }
+          const existing = scenarios.find((item) => item.id === id)
+          if (operation === 'delete' && !existing) throw new Error('场景不存在')
+          const drafts = parseDrafts(current.scenarioDrafts)
+          drafts.push({ id: draftId, operation: operation === 'import' ? 'upsert' : operation, scenarioId: id, ...(scenario ? { scenario } : {}), base: draftBase(existing), createdAt: new Date().toISOString() })
+          return { ...current, scenarioDrafts: JSON.stringify(drafts) }
+        })
+        return { ok: true, draftId, scenarioId: id, message: '草稿已持久化，等待用户审阅确认；尚未生效。' }
+      } catch (error) { return failure(error) }
     },
   }
-
-  const resetTool = {
-    name: 'scenario_reset',
-    description: '把「说人话」输出优化插件的场景列表恢复为内置默认（通用 generic），丢弃全部自定义场景。',
-    parameters: { type: 'object', properties: {}, additionalProperties: false },
-    execute: async () => {
-      try {
-        const error = await commit(BUILTIN_SCENARIOS)
-        if (error) return { ok: false, message: error }
-        return { ok: true, message: '已恢复内置默认场景：generic（通用）。' }
-      } catch (error) {
-        return { ok: false, message: `重置失败：${errorMessage(error)}` }
-      }
-    },
-  }
-
-  for (const tool of [listTool, saveTool, resetTool]) {
-    try {
-      ctx.tools.register(tool)
-    } catch (error) {
-      ctx.logger.warn(`ciallo-loop: cannot register ${tool.name}: ${errorMessage(error)}`)
-    }
+  // Keep old names as explicit failures for old callers, never direct writes.
+  const retired = (name) => ({ name, description: '已停用：不能直接修改场景，请使用 scenario_draft。', parameters: { type: 'object', properties: {}, additionalProperties: true }, execute: async () => ({ ok: false, message: '直接写入已禁止；请创建单场景草稿并等待用户确认。' }) })
+  for (const tool of [listTool, draftTool, retired('scenario_save'), retired('scenario_reset')]) {
+    try { ctx.tools.register(tool) } catch (error) { ctx.logger.warn(`ciallo-loop: cannot register ${tool.name}: ${errorMessage(error)}`) }
   }
 }
 
-const SCENARIO_FIELD_LABELS = {
-  id: '唯一标识（小写字母与连字符）',
-  label: '显示名称，如 独立站运营',
-  match: '适用范围描述（分类器据此判断哪些任务命中此场景）',
-  criteria: '优化标准（评审草稿时逐条对照）',
-  format: '格式要求（终稿的结构契约）',
-  disclosure: '渐进式披露规则（内容过长时如何分层与折叠）',
+function registerScenarioCommand(ctx, config) {
+  ctx.commands?.register({
+    name: 'ciallo-scenarios',
+    description: '管理场景及用户审阅的草稿',
+    recordInput: false,
+    handler: async ({ rawInput }) => {
+      try {
+        const input = JSON.parse(rawInput)
+        if (input.action === 'snapshot') {
+          const cell = config?.scenarios
+          const value = typeof cell?.get === 'function' ? cell.get() : cell
+          const scenarios = Array.isArray(value) && value.length ? value : BUILTIN_SCENARIOS
+          return { kind: 'success', text: JSON.stringify({ ok: true, revision: fingerprint(scenarios) }) }
+        }
+        if (!['save', 'accept', 'reject'].includes(input.action)) throw new Error('未知操作')
+        await editConfig(ctx, (current) => {
+          const scenarios = storedScenarios(current)
+          if (input.action === 'save') {
+            if (!Array.isArray(input.baseScenarios) || !isDeepStrictEqual(Config({ scenarios: input.baseScenarios }).scenarios.get(), Config({ scenarios }).scenarios.get())) throw new Error('场景已变更，请刷新后重试')
+            const error = validateScenarios(input.scenarios)
+            if (error) throw new Error(error)
+            return { ...current, scenarios: input.scenarios.map(fixedScenarioIdentity) }
+          }
+          if (typeof input.draftId !== 'string') throw new Error('缺少草稿 id')
+          const drafts = parseDrafts(current.scenarioDrafts)
+          const draft = drafts.find((item) => item.id === input.draftId)
+          if (!draft) throw new Error('草稿不存在或已处理')
+          if (!input.baseDraft || !isDeepStrictEqual(input.baseDraft, draft)) throw new Error('草稿已变更，请刷新并重新审阅')
+          const remaining = drafts.filter((item) => item.id !== input.draftId)
+          if (input.action === 'reject') return { ...current, scenarioDrafts: JSON.stringify(remaining) }
+          const existing = scenarios.find((item) => item.id === draft.scenarioId)
+          if (draftBase(existing) !== draft.base) throw new Error('草稿目标场景已变更，请重新创建草稿')
+          let next
+          if (draft.operation === 'delete') {
+            if (draft.scenarioId === 'generic' || !existing) throw new Error('不能删除此场景')
+            next = scenarios.filter((item) => item.id !== draft.scenarioId)
+          } else if (draft.operation === 'upsert' && draft.scenario?.id === draft.scenarioId) {
+            next = existing ? scenarios.map((item) => item.id === draft.scenarioId ? draft.scenario : item) : [...scenarios, draft.scenario]
+          } else throw new Error('草稿内容无效')
+          const error = validateScenarios(next)
+          if (error) throw new Error(error)
+          return { ...current, scenarios: next, scenarioDrafts: JSON.stringify(remaining) }
+        })
+        return { kind: 'success', text: JSON.stringify({ ok: true }) }
+      } catch (error) { return { kind: 'error', text: JSON.stringify(failure(error)) } }
+    },
+  })
 }
 
 // ---------------------------------------------------------------------------

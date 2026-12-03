@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Plain-speak output loop",
-    "description": "Active as soon as it is enabled, for every model: runs a small scenario-based optimization loop on each turn's final text answer — classify (generic by default, customizable), critique against the scenario's criteria and format contract, and rewrite when needed — with progressive-disclosure budgets for long content. Adds up to three auxiliary model calls per optimized output (usage is aggregated); any failure degrades to the plain draft without touching the conversation. Tool-call steps and too-short replies are not optimized. Built-in scenarios are written to plugins-data on first activation and can be viewed and edited there. Removing the plugin restores plain output.",
+    "description": "Reviews final answers against local scenarios and rewrites when needed. Mention @说人话 in a DSH session to propose a scenario, then review and confirm it on the plugin page; scenarios can also be copied and shared. Scenarios are stored in the active local profile. Content is sent to the current model provider and each optimization adds up to three model calls. Failures preserve the draft; disabling the plugin stops processing new answers.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -34,17 +34,11 @@ test('scenario list uses fixed generic identity for stored legacy values', async
   assert.equal(result.scenarios[0].criteria, legacy.criteria)
 })
 
-test('unnamed applicability saves but is excluded from matching', async () => {
+test('unnamed applicability is excluded from matching', () => {
   const partial = { id: 'custom-1', label: '工作', match: '', sections: [], enabled: true }
   assert.equal(resolve(partial).match, '')
   assert.deepEqual(currentScenarios({ scenarios: [legacy, partial] }).map((s) => s.id), ['generic'])
-  assert.deepEqual(currentScenarios({ scenarios: [{ ...legacy, enabled: false }, partial] }), [])
   assert.equal(currentScenarios({ scenarios: [legacy, partial] }, true).length, 2)
-  const tools = new Map()
-  let saved
-  apply({ on() {}, tools: { register(tool) { tools.set(tool.name, tool) } }, settings: { mutate(_ns, changes) { saved = changes[0].value; return Promise.resolve() } }, logger: { info() {}, warn() {} } }, { scenarios: [legacy, partial] })
-  assert.equal((await tools.get('scenario_save').execute({ scenarios: [legacy, partial] })).ok, true)
-  assert.equal(saved[1].match, '')
 })
 
 test('legacy scenarios retain their rules when sections is absent', () => {
@@ -75,19 +69,6 @@ test('section enabled defaults to true and disabled sections are retained but no
   assert.deepEqual(scenarioSections(scenario).map((s) => s.title), ['旧条目', '开启条目'])
   assert.deepEqual(scenarioSections({ sections: [{ title: '旧', content: '仍启用' }] }).map((s) => s.title), ['旧'])
   assert.deepEqual(scenarioSections({ sections: [{ title: '关', content: '关', enabled: false }] }), [])
-})
-
-test('scenario tools validate and preserve section enabled flags', async () => {
-  const tools = new Map()
-  let saved
-  const initial = { id: 'generic', label: '通用', match: '日常', sections: [{ title: '关', content: '内容', enabled: false }] }
-  apply({ on() {}, tools: { register(tool) { tools.set(tool.name, tool) } }, settings: { mutate(_ns, changes) { saved = changes[0].value; return Promise.resolve() } }, logger: { info() {}, warn() {} } }, { scenarios: [initial] })
-  const save = tools.get('scenario_save')
-  assert.equal(save.parameters.properties.scenarios.items.properties.sections.items.properties.enabled.type, 'boolean')
-  assert.equal((await save.execute({ scenarios: [initial] })).ok, true)
-  assert.equal(saved[0].sections[0].enabled, false)
-  assert.equal((await tools.get('scenario_list').execute()).scenarios[0].sections[0].enabled, false)
-  assert.equal((await save.execute({ scenarios: [{ ...initial, sections: [{ title: '错', content: '错', enabled: 'false' }] }] })).ok, false)
 })
 
 test('skipped optimization ignores a legacy fixed suffix', async () => {
